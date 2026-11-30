@@ -38,6 +38,18 @@ msgstr "Slot %d"
 msgid "Удалить"
 msgstr "Delete"
 
+msgid "ИИ"
+msgstr "AI"
+
+msgid "Сделано с помощью ИИ"
+msgstr "Made with AI"
+
+msgid "Esc закрыть"
+msgstr "Esc close"
+
+msgid "Весь контент игры создан с помощью ИИ. Идеи придумал человек, он же внимательно следил за работой. Если вам это не подходит, смело оформляйте возврат."
+msgstr "All content in this game was generated with AI. The ideas are human, and a human carefully supervised the work. If that's not OK with you, feel free to refund."
+
 msgid "пусто"
 msgstr "empty"
 

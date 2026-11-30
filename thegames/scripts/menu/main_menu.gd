@@ -7,6 +7,8 @@ extends Control
 ## (␣ подтвердить, Esc отмена). Del на занятом слоте или клик по его пилюле «Удалить» удаляет
 ## сохранение, тоже с подтверждением (полировка 2026-11-17); игры забега остаются в галерее.
 ## Галерея профиля поверх, по Esc назад в меню.
+## В правом верхнем углу карточки пилюля «ИИ» (2026-11-27): ↑ со слотов или клик, открывает
+## панель с пометкой о том, что контент игры создан с помощью ИИ.
 ## Под автотестом без `--menu` меню сразу открывает игру без слота, как раньше.
 
 const GAME_PATH := "res://scenes/main.tscn"
@@ -37,6 +39,10 @@ var _hints: HBoxContainer
 var _options: OptionsScreen
 var _settings: SettingsScreen
 var _leaving := false
+## Пилюля «ИИ» в углу карточки и панель с пометкой поверх меню.
+var _ai: PanelContainer
+var _ai_lift: JellyLift
+var _about: Control
 
 
 func _ready() -> void:
@@ -80,6 +86,11 @@ func _ready() -> void:
 	# Автотест `--menu --settings`: экран сеттингов поверх меню.
 	if AutoTest.enabled and args.has("settings"):
 		_open_settings.call_deferred()
+	# Автотест `--menu --ai`: панель с пометкой об ИИ.
+	if AutoTest.enabled and args.has("ai"):
+		focus = _ai_index()
+		_refresh()
+		_open_about.call_deferred()
 
 
 func _process(_delta: float) -> void:
@@ -99,6 +110,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	# Выбор может синхронно увести экран из дерева, поэтому вьюпорт берётся заранее.
 	var viewport := get_viewport()
 	if _leaving or _gallery != null or _options != null or _settings != null:
+		return
+	if _about != null:
+		var k := event as InputEventKey
+		if MouseUi.is_click(event) or GameInput.is_a(event) or GameInput.is_b(event) \
+				or (k != null and k.pressed and not k.echo and k.keycode == KEY_ESCAPE):
+			_close_about()
+			MouseUi.consume(viewport)
 		return
 	if event is InputEventMouseMotion:
 		var over := _item_at(event)
@@ -141,9 +159,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(GameInput.RIGHT):
 		move(1)
 	elif event.is_action_pressed(GameInput.DOWN):
-		_set_focus(RunSave.SLOTS if focus < RunSave.SLOTS else focus)
+		if focus == _ai_index():
+			_set_focus(RunSave.SLOTS - 1)
+		else:
+			_set_focus(RunSave.SLOTS if focus < RunSave.SLOTS else focus)
 	elif event.is_action_pressed(GameInput.UP):
-		_set_focus(0 if focus >= RunSave.SLOTS else focus)
+		if focus < RunSave.SLOTS:
+			_set_focus(_ai_index())
+		elif focus != _ai_index():
+			_set_focus(0)
 	elif GameInput.is_a(event):
 		activate()
 	else:
@@ -166,10 +190,19 @@ func _item_at(event: InputEvent) -> int:
 	for i in _buttons.size():
 		if MouseUi.hit(_buttons[i], event):
 			return RunSave.SLOTS + i
+	if _ai != null and MouseUi.hit(_ai, event):
+		return _ai_index()
 	return -1
 
 
+## Номер пилюли «ИИ» в общем ряду фокуса: после слотов и кнопок.
+func _ai_index() -> int:
+	return RunSave.SLOTS + _buttons.size()
+
+
 func move(dir: int) -> void:
+	if focus == _ai_index():
+		return
 	var count := RunSave.SLOTS + _buttons.size()
 	var lo := 0 if focus < RunSave.SLOTS else RunSave.SLOTS
 	var hi := RunSave.SLOTS - 1 if focus < RunSave.SLOTS else count - 1
@@ -198,6 +231,8 @@ func activate() -> void:
 		_open_settings()
 	elif focus == RunSave.SLOTS + 2:
 		_open_options()
+	elif focus == _ai_index():
+		_open_about()
 	else:
 		ShellSounds.play(&"tick")
 		get_tree().quit()
@@ -308,6 +343,23 @@ func _open_options() -> void:
 	add_child(_options)
 
 
+## Пометка об ИИ поверх меню; закрывается любой кнопкой или кликом.
+func _open_about() -> void:
+	if _about != null:
+		return
+	ShellSounds.play(&"intro")
+	_ai_lift.press()
+	_about = _make_about()
+	add_child(_about)
+	AutoTest.note("menu: открыта пометка об ИИ")
+
+
+func _close_about() -> void:
+	ShellSounds.play(&"tick")
+	_about.queue_free()
+	_about = null
+
+
 ## Язык сменился в настройках: меню заново, подписи с подстановкой переводятся при сборке.
 func _rebuild() -> void:
 	card.queue_free()
@@ -378,6 +430,18 @@ func _build() -> void:
 		buttons.add_child(b)
 		_buttons.append(b)
 		_button_lifts.append(Jelly.button(b))
+	# Пилюля «ИИ» в правом верхнем углу карточки.
+	_ai = PanelContainer.new()
+	_ai.custom_minimum_size = Vector2(88, Style.BUTTON_HEIGHT)
+	_ai.size = _ai.custom_minimum_size
+	_ai.position = Vector2(inner.x - _ai.size.x, 0)
+	_ai.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ai_label := _label("ИИ", Style.FONT_H2, Style.INK)
+	ai_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ai_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_ai.add_child(ai_label)
+	card.content.add_child(_ai)
+	_ai_lift = Jelly.button(_ai, float(Style.R_PILL))
 
 	var hints := HBoxContainer.new()
 	hints.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -507,6 +571,41 @@ func _make_confirm(i: int) -> Control:
 	return root
 
 
+func _make_about() -> Control:
+	var root := Control.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var dim := ColorRect.new()
+	dim.color = Color(Style.BG, 0.9)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(dim)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(center)
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", Style.card(true))
+	panel.custom_minimum_size = Vector2(760, 0)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	center.add_child(panel)
+	Jelly.panel(panel)
+	Jelly.cover(root)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 16)
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(col)
+	col.add_child(_label("Сделано с помощью ИИ", Style.FONT_H1, Style.INK))
+	var text := _label("Весь контент игры создан с помощью ИИ. Идеи придумал человек, он же внимательно следил за работой. Если вам это не подходит, смело оформляйте возврат.",
+			Style.FONT_BODY, Style.INK_2)
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(text)
+	var hint := HBoxContainer.new()
+	hint.add_child(HintPill.make("Esc закрыть"))
+	col.add_child(hint)
+	return root
+
+
 func _refresh() -> void:
 	for i in _slots.size():
 		var slot_on := focus == i
@@ -523,6 +622,11 @@ func _refresh() -> void:
 		_buttons[i].add_theme_stylebox_override("panel", Style.flat(Style.INK if on else Style.SURFACE_2, Style.R_CTL, Color.TRANSPARENT, 0))
 		(_buttons[i].get_child(0) as Label).add_theme_color_override("font_color", Style.SURFACE_SOLID if on else Style.INK)
 		_button_lifts[i].focused = on
+	if _ai != null:
+		var ai_on := focus == _ai_index()
+		_ai.add_theme_stylebox_override("panel", Style.flat(Style.INK if ai_on else Style.SURFACE_2, Style.R_PILL, Color.TRANSPARENT, 0))
+		(_ai.get_child(0) as Label).add_theme_color_override("font_color", Style.SURFACE_SOLID if ai_on else Style.INK)
+		_ai_lift.focused = ai_on
 	if focus < _slots.size():
 		Jelly.poke(_slots[focus])
 
