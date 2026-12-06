@@ -15,6 +15,8 @@ extends Control
 ## ботом паузы нет.
 ## Мышь (#83): клавиатура основная, мышь своя у каждой игры, таблица в
 ## `docs/specs/minigames_catalog.md`. По умолчанию левая кнопка жмёт A, правая B (зажатая
+## Ошибка (2026-12-06): на каждый новый крестик экран мини-игры коротко трясёт (`shake_screen`,
+## числа `SprintTuning.mistake_shake_*`); ловит это `draw_mistakes`, игре звать ничего не надо.
 ## держит действие, отпущенная отпускает). Наследник решает, какое действие жмёт кнопка в
 ## точке поля, в `_mouse_action`, а колесо, наведение и перетаскивание разбирает сам в
 ## `_on_mouse`. Действие доходит до `_unhandled_input` наследника так же, как клавиша.
@@ -32,6 +34,7 @@ const SFX_TRIM_DB := -3.1
 const SPRINTS_PATH := "res://resources/sprints.tres"
 
 static var _sprints: SprintTuning
+static var _debug_registered := false
 
 var def: MinigameDef
 ## Сложность 0..1.
@@ -55,6 +58,12 @@ var mouse_last_action := &""
 var _mouse_held: Dictionary[int, StringName] = {}
 
 var _done := false
+## Тряска экрана на ошибку: сколько ещё трясёт, где экран стоял, сколько крестиков уже
+## нарисовано в каждом ряду.
+var _shake_left := 0.0
+var _shake_home := Vector2.ZERO
+var _shake_strength := 1.0
+var _mistakes_seen: Dictionary[int, int] = {}
 ## Счёт, с которым мини-игра кончилась (−1 пока идёт).
 var score := -1.0
 var _sfx: Dictionary[Vector2, AudioStreamPlayer] = {}
@@ -98,6 +107,7 @@ func sfx(kind: MiniSfx.Kind, freq := 0.0, pitch := 1.0, volume_db := 0.0) -> voi
 
 func start() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_register_debug()
 	_build_chrome()
 	running = true
 	_on_start()
@@ -121,9 +131,45 @@ func finish_score(s: float) -> void:
 func mistake_loss(n: int, grace: int) -> float:
 	mistakes = n
 	mistake_grace = grace
+	return _tuning().mistake_loss(n, grace)
+
+
+static func _tuning() -> SprintTuning:
 	if _sprints == null:
 		_sprints = load(SPRINTS_PATH) as SprintTuning
-	return _sprints.mistake_loss(n, grace)
+	return _sprints
+
+
+static func _register_debug() -> void:
+	if _debug_registered:
+		return
+	_debug_registered = true
+	Debug.add_number(Debug.SECTION_MINIGAMES, "Тряска на ошибку, px", func() -> float: return _tuning().mistake_shake_px,
+			func(v: float) -> void: _tuning().mistake_shake_px = v, 0.0, 30.0, 1.0)
+	Debug.add_number(Debug.SECTION_MINIGAMES, "Тряска на ошибку, с", func() -> float: return _tuning().mistake_shake_seconds,
+			func(v: float) -> void: _tuning().mistake_shake_seconds = v, 0.0, 1.0, 0.05)
+
+
+## Коротко тряхнуть экран мини-игры: ошибка игрока. Сила `strength` множит размах.
+func shake_screen(strength := 1.0) -> void:
+	if _shake_left <= 0.0:
+		_shake_home = position
+	_shake_left = _tuning().mistake_shake_seconds
+	_shake_strength = strength
+
+
+func _step_shake(delta: float) -> void:
+	if _shake_left <= 0.0:
+		return
+	_shake_left -= delta
+	var total := _tuning().mistake_shake_seconds
+	if _shake_left <= 0.0 or total <= 0.0:
+		_shake_left = 0.0
+		position = _shake_home
+		return
+	# Затухающая дрожь по двум осям с разной частотой: не читается как движение вбок.
+	var amp := _tuning().mistake_shake_px * _shake_strength * _shake_left / total
+	position = _shake_home + Vector2(sin(_shake_left * 95.0), cos(_shake_left * 71.0) * 0.6) * amp
 
 
 ## Старый вход: успех как счёт 1, провал как 0.
@@ -209,6 +255,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	_step_shake(delta)
 	if not running:
 		return
 	elapsed += delta
@@ -357,6 +404,10 @@ const MISTAKES_SHOWN := 12
 ## используется. `row` ряд сверху вниз (0 на высоте 60), `pops` значения пружин мармелада по
 ## одной на крестик (подпрыгивает набранный).
 func draw_mistakes(made: int, _limit := 0, row := 0, pops: Array[float] = []) -> void:
+	# Новый крестик в этом ряду: экран вздрагивает.
+	if made > _mistakes_seen.get(row, 0):
+		shake_screen()
+	_mistakes_seen[row] = made
 	made = mini(made, MISTAKES_SHOWN)
 	var y := 60.0 + row * MISTAKE_GAP
 	var x0 := size.x - 48.0 - (made - 1) * MISTAKE_GAP
