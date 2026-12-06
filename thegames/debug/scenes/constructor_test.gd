@@ -204,7 +204,7 @@ func _expect(ok: bool, what: String) -> void:
 
 func _run_checks() -> void:
 	var e := constructor.estimate
-	_expect(e != null and e.sprints == 7 and e.sprint_price == 1000 and e.total == 7000 and e.remainder == cash - 7000,
+	_expect(e != null and e.sprints == 7 and e.sprint_price == 1200 and e.total == 8400 and e.remainder == cash - 8400,
 			"смета стартовой тройки: %s" % e)
 	_expect(constructor.title != "", "название пустое")
 	var t0 := constructor.title
@@ -235,9 +235,9 @@ func _run_checks() -> void:
 	_expect(got.size() == 1, "подтверждение не отдало конфигурацию")
 	if got.size() == 1:
 		var c: GameConfig = got[0]
-		_expect(c.sprints == 7 and c.sprint_cost == 1000 and c.title == constructor.title if constructor else true,
+		_expect(c.sprints == 7 and c.sprint_cost == 1200 and c.title == constructor.title if constructor else true,
 				"конфигурация: %s" % c)
-		_expect(wallet.cash == cash - 7000, "кошелёк после старта %d" % wallet.cash)
+		_expect(wallet.cash == cash - 8400, "кошелёк после старта %d" % wallet.cash)
 	var q := Constructor.quick_config(Game.Genre.SHOOTER, Game.Tech.VECTOR, Game.Setting.SPACE, economy, 7)
 	_expect(q.sprints == 7 and q.sprint_cost == 660 and q.title != "", "quick_config: %s" % q)
 	_expect(Style.format_money(12000) == "$ 12 000" and Style.format_money(-2600) == "− $ 2 600" and Style.format_money(900) == "$ 900",
