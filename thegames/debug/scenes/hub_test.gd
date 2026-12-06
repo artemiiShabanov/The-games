@@ -353,7 +353,9 @@ func _check() -> void:
 	var hires: Array = []
 	hub.staff_hired.connect(func(m: StaffMember) -> void: hires.append(m))
 	_expect(hub._board_index >= 0 and not run.board.is_empty(), "пилюля соискателей на месте")
+	_expect(run.board_fresh == (hub._board_halo != null), "ореол пилюли соискателей по флагу новых")
 	hub.open_board()
+	_expect(not run.board_fresh and hub._board_halo == null, "доску открыли: ореол погас")
 	_expect(hub.window == RunHub.Pop.BOARD and hub._offer_rows.size() == run.board.size(), "доска открыта: строк %d" % hub._offer_rows.size())
 	var who := -1
 	for i in run.board.size():

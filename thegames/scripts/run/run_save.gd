@@ -48,6 +48,7 @@ static var test_files := false
 @export var pending_offer: Array[StringName] = []
 ## Доска соискателей (`RunState.board`).
 @export var board: Array[StaffMember] = []
+@export var board_fresh := false
 
 ## Текущий релиз: запись, план спринтов, сколько спринтов сыграно, предложений багфикса.
 @export var current: GameRecord

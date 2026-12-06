@@ -65,6 +65,8 @@ var calm := false
 var pending_offer: Array[StringName] = []
 ## Доска соискателей (спека `docs/specs/staff.md`): кто сейчас ждёт найма.
 var board: Array[StaffMember] = []
+## На доску пришли новые, а игрок её ещё не открывал: пилюля «Соискатели» пускает ореол.
+var board_fresh := false
 var finish_reason := ""
 
 
@@ -146,6 +148,7 @@ func to_save(stage: StringName) -> RunSave:
 	s.events = RunSave.events_to_dict(event_state)
 	s.pending_offer = pending_offer.duplicate()
 	s.board = board.duplicate()
+	s.board_fresh = board_fresh
 	if last_plan != null:
 		for d in last_plan.defs:
 			s.plan_ids.append(d.id)
@@ -184,6 +187,7 @@ static func from_save(s: RunSave) -> RunState:
 	r.event_state = RunSave.events_from_dict(s.events)
 	r.pending_offer = s.pending_offer.duplicate()
 	r.board = s.board.duplicate()
+	r.board_fresh = s.board_fresh and not r.board.is_empty()
 	if not s.plan_ids.is_empty():
 		r.last_plan = SprintPlan.new()
 		for id in s.plan_ids:
@@ -223,8 +227,10 @@ func refresh_board(first := false) -> void:
 	board = board.filter(func(m: StaffMember) -> bool: return m.until >= release)
 	var board_rng := RandomNumberGenerator.new()
 	board_rng.seed = hash([rng.seed, "board", release])
-	for i in (t.board_start if first else t.board_add):
+	var came := t.board_start if first else t.board_add
+	for i in came:
 		board.append(Staff.roll(studio.staff, t, board_rng, release + t.board_stay - 1))
+	board_fresh = (board_fresh or came > 0) and not board.is_empty()
 
 
 func hire_price(m: StaffMember) -> int:
@@ -247,6 +253,7 @@ func hire(m: StaffMember) -> bool:
 	wallet.spend(hire_price(m), &"staff", str(m))
 	upkeep.add(StringName("staff_%d" % studio.staff.size()), hire_salary(m))
 	board.erase(m)
+	board_fresh = false
 	studio.hire(m, release)
 	studio.refresh_people(release)
 	return true

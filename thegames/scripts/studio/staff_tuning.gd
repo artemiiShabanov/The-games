@@ -14,7 +14,7 @@ const PATH := "res://resources/staff.tres"
 @export var salary: Array[int] = []
 ## Доска: сколько соискателей на старте забега, сколько приходит после релиза, сколько
 ## релизов соискатель ждёт, шансы грейдов.
-@export var board_start := 3
+@export var board_start := 1
 @export var board_add := 2
 @export var board_stay := 3
 @export var grade_weights: Array[float] = [0.55, 0.32, 0.13]

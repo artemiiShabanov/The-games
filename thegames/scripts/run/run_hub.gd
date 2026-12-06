@@ -116,6 +116,8 @@ var _offer_lifts: Array[JellyLift] = []
 var _offer_defs: Array[UpgradeDef] = []
 var _offer_focus := 0
 var _offer_halo: Panel
+## Ореол пилюли «Соискатели», пока на доске есть новые, которых игрок не смотрел.
+var _board_halo: Panel
 var _sales_figure: SalesFigure
 var _pills: HBoxContainer
 var _chrome: Control
@@ -799,6 +801,8 @@ func _toggle_window(w: Pop) -> void:
 		return
 	_close_window(false)
 	window = w
+	if w == Pop.BOARD:
+		_board_seen()
 	overlay_changed.emit(true)
 	ShellSounds.play(&"intro")
 	var pill := _focusables[_money_index]
@@ -1402,6 +1406,7 @@ func _rebuild() -> void:
 	_board_index = -1
 	_studio_index = -1
 	_offer_halo = null
+	_board_halo = null
 	_wave_focus.clear()
 	_wave_nodes.clear()
 	_box_focus.clear()
@@ -1497,6 +1502,9 @@ func _build() -> void:
 	if not run.board.is_empty():
 		_board_index = _focusables.size()
 		_pill_button(_pills, tr("Соискатели · %d") % run.board.size(), false)
+		if run.board_fresh:
+			_board_halo = _halo(_focusables[_board_index])
+			_pulse_halo.call_deferred(_board_halo)
 	_settings_index = _focusables.size()
 	_pill_button(_pills, tr("Сеттинги · %d из %d") % [SettingsScreen.open_count(run.profile, run), Game.Setting.size()], false)
 	if not run.pending_defs().is_empty():
@@ -1626,21 +1634,34 @@ func _offer_button(parent: Control) -> void:
 	l.add_theme_font_override("font", Jelly.fun_font(800))
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	p.add_child(l)
-	_offer_halo = Panel.new()
-	_offer_halo.show_behind_parent = true
-	_offer_halo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_offer_halo.add_theme_stylebox_override("panel", Style.flat(Style.SUCCESS, Style.R_PILL, Color.TRANSPARENT, 0))
-	_offer_halo.modulate.a = 0.0
-	p.add_child(_offer_halo)
+	_offer_halo = _halo(p)
 	parent.add_child(p)
 	_add_focusable(p, Jelly.button(p, Style.R_PILL), l)
-	_pulse_offer.call_deferred()
+	_pulse_halo.call_deferred(_offer_halo)
 
 
-## Ореол расходится от кнопки и гаснет, кнопка вздрагивает; по кругу, пока кнопка жива.
-func _pulse_offer() -> void:
-	var halo := _offer_halo
-	if halo == null or not is_instance_valid(halo) or Debug.skip_cards:
+## Зелёный ореол под пилюлей `host`: «здесь новое». Запускает его `_pulse_halo`.
+func _halo(host: Control) -> Panel:
+	var halo := Panel.new()
+	halo.show_behind_parent = true
+	halo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	halo.add_theme_stylebox_override("panel", Style.flat(Style.SUCCESS, Style.R_PILL, Color.TRANSPARENT, 0))
+	halo.modulate.a = 0.0
+	host.add_child(halo)
+	return halo
+
+
+## Доску открыли: новые соискатели увидены, ореол пилюли гаснет.
+func _board_seen() -> void:
+	run.board_fresh = false
+	if _board_halo != null and is_instance_valid(_board_halo):
+		_board_halo.queue_free()
+	_board_halo = null
+
+
+## Ореол расходится от кнопки и гаснет, кнопка вздрагивает; по кругу, пока ореол жив.
+func _pulse_halo(halo: Panel) -> void:
+	if halo == null or not is_instance_valid(halo) or halo.is_queued_for_deletion() or Debug.skip_cards:
 		return
 	var host := halo.get_parent() as Control
 	halo.position = Vector2.ZERO
@@ -1654,7 +1675,7 @@ func _pulse_offer() -> void:
 	tw.tween_property(halo, "scale", Vector2(1.18, 1.6), 0.9)
 	tw.tween_property(halo, "modulate:a", 0.0, 0.9)
 	tw.chain().tween_interval(OFFER_PULSE_SECONDS - 0.9)
-	tw.chain().tween_callback(_pulse_offer)
+	tw.chain().tween_callback(_pulse_halo.bind(halo))
 
 
 func _add_focusable(c: Control, lift: JellyLift, label: Label) -> void:

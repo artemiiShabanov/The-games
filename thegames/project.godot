@@ -12,10 +12,10 @@ config_version=5
 
 config/name="Studio Running"
 run/main_scene="res://scenes/main_menu.tscn"
-config/features=PackedStringArray("4.7", "Forward Plus")
-config/icon="res://icon.png"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="Godot/app_userdata/The Games"
+config/features=PackedStringArray("4.7", "Forward Plus")
+config/icon="res://icon.png"
 
 [autoload]
 
@@ -147,12 +147,12 @@ debug_screenshot={
 ]
 }
 
-[rendering]
-
-textures/canvas_textures/default_texture_filter=0
-textures/vram_compression/import_etc2_astc=true
-
 [internationalization]
 
 locale/translations=PackedStringArray("res://locale/en/demos.po", "res://locale/en/events.po", "res://locale/en/feed.po", "res://locale/en/hub.po", "res://locale/en/menu.po", "res://locale/en/minigames.po", "res://locale/en/studio.po")
 locale/fallback="ru"
+
+[rendering]
+
+textures/canvas_textures/default_texture_filter=0
+textures/vram_compression/import_etc2_astc=true
