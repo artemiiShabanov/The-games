@@ -201,7 +201,11 @@ func _check_after() -> void:
 			only_tweets = only_tweets and it.kind == FeedContent.Kind.TWEET
 	_expect(hub.window == RunHub.Pop.RELEASE and only_tweets, "лента после первой волны: только твиты")
 	hub._close_window(false)
-	# Оставшиеся волны сразу (кнопка «Итоги релиза» делает то же и идёт дальше, 2026-11-18).
+	# Кнопка внизу, пока волны идут, показывает одну следующую карточку (2026-12-06).
+	var before := hub.waves_left()
+	hub.start_new_game()
+	_expect(hub.waves_left() == before - 1 and not _finished and hub.window == RunHub.Pop.NONE, "кнопка внизу: пришла одна карточка")
+	# Оставшиеся волны сразу (бот и пропуск).
 	hub.show_all_waves()
 	_expect(hub.waves_left() == 0 and not _finished, "все волны пришли сразу")
 	_expect(hub._wave_nodes.has(RunHub.Wave.SALES) and hub._wave_nodes.has(RunHub.Wave.CRITICS), "карточки критиков и продаж на месте")

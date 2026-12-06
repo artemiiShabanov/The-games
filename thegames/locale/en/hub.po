@@ -889,3 +889,15 @@ msgstr "From the game"
 
 msgid "Картинка"
 msgstr "Image"
+
+msgid "Дальше: твиты"
+msgstr "Next: posts"
+
+msgid "Дальше: стрим"
+msgstr "Next: stream"
+
+msgid "Дальше: критики"
+msgstr "Next: critics"
+
+msgid "Дальше: продажи"
+msgstr "Next: sales"

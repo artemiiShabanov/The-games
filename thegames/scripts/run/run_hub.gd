@@ -16,12 +16,12 @@ extends Control
 ##   «Отклик» (лента этого релиза панелью слева, `FeedScreen` архивом, без стрима), «Стрим»
 ##   (запись стримера отдельным окном, `StreamScreen`) и «Закрыть». Статуэтки в фокус берут и
 ##   стрелки: хозяин даёт их прямоугольники (`shelf_rects`), под выбранной пилюля с названием.
-## После релиза (#133, `setup_after`): тот же экран, но вместо «Новой игры» кнопка «Итоги
-## релиза», а слева под пилюлями столбик карточек отклика. Отклик приходит волнами с небольшим
+## После релиза (#133, `setup_after`): тот же экран, но кнопка внизу ведёт по циклу отклика,
+## а слева под пилюлями столбик карточек отклика. Отклик приходит волнами с небольшим
 ## перерывом: твиты, стример, критики, продажи; карточка волны открывает ленту релиза с тем, что
 ## уже пришло, карточка «Стрим» окно стрима. Первой стоит карточка ставки: до прихода критиков можно угадать их оценку
-## (`RunTuning.bet_*`). Кнопка внизу «Итоги релиза»: оставшиеся волны приходят сразу, дальше
-## рецензии, если не открыты, и итоги (`after_finished`). Клик по предмету в студии это второй вход в те же действия:
+## (`RunTuning.bet_*`). Кнопка внизу, пока волны идут, приносит следующую карточку («Дальше: твиты»),
+## потом открывает рецензии («Открыть оценки») и ведёт к итогам («Итоги релиза», `after_finished`). Клик по предмету в студии это второй вход в те же действия:
 ## хозяин зовёт `open_offer` (посылка) и `open_record` (коробка на полке).
 ## Оценки критиков не показываются, пока игрок не нажал на их карточку: тогда рецензии
 ## открываются по одной с паузой и только после этого попадают в общую ленту; ставка
@@ -70,6 +70,11 @@ const SALES_NUMBER := 38
 const SALES_DROPS_GAIN := 2.0
 const WAVES_TOP := 196.0
 const WAVE_NAMES: Array[String] = ["Ставка", "Твиты", "Стрим", "Критики", "Первая неделя"]
+## Кнопка внизу после релиза, пока волны идут: какая карточка придёт по нажатию.
+const NEXT_NAMES: Array[String] = ["", "Дальше: твиты", "Дальше: стрим", "Дальше: критики", "Дальше: продажи"]
+## Приход карточки волны: выезжает слева с перелётом, под ней расходится и гаснет ореол.
+const WAVE_IN_SECONDS := 0.5
+const WAVE_HALO_SECONDS := 0.8
 const BET_NAMES: Array[String] = ["Низкая", "Средняя", "Высокая"]
 ## Как вышло на деле, теми же тремя ступенями.
 const VERDICTS: Array[String] = ["низкая", "средняя", "высокая"]
@@ -200,10 +205,12 @@ func start_new_game() -> void:
 		return
 	_close_window(false)
 	_lifts[_new_index].press()
-	# Волны, что ещё не пришли, приходят сразу, и экран идёт дальше (2026-11-18: кнопка всегда
-	# «Итоги релиза», «Показать всё» висело, пока открытое окно держало волны).
+	# Пока волны идут, кнопка показывает следующую карточку, не дожидаясь её срока (2026-12-06).
 	if after and not _wave_plan.is_empty():
-		show_all_waves()
+		_next_wave()
+		if not Debug.skip_cards:
+			Jelly.poke.call_deferred(_focusables[_new_index], 1.2)
+		return
 	if after and not after_record.bet_done:
 		# Рецензии ещё не открыты: сначала они, итоги потом.
 		open_wave(Wave.CRITICS)
@@ -245,6 +252,11 @@ func _process(delta: float) -> void:
 	_wave_timer -= delta
 	if _wave_timer > 0.0:
 		return
+	_next_wave()
+
+
+## Следующая волна приходит сейчас: по сроку или по кнопке внизу. Отсчёт до следующей заново.
+func _next_wave() -> void:
 	_wave_timer = run.tuning.after_gap_seconds
 	var kind: Wave = _wave_plan.pop_front()
 	_arrive(kind, true)
@@ -1432,10 +1444,7 @@ func _rebuild_keeping_focus(fresh: Wave = Wave.BET) -> void:
 		focus = _upgrades_index
 	_refresh_focus()
 	if fresh != Wave.BET and _wave_nodes.has(fresh) and not Debug.skip_cards:
-		var node := _wave_nodes[fresh]
-		node.modulate.a = 0.0
-		create_tween().tween_property(node, "modulate:a", 1.0, Style.SWITCH_SECONDS)
-		Jelly.poke.call_deferred(node, 1.6)
+		_wave_enter(_wave_nodes[fresh])
 		if fresh == Wave.SALES and _sales_figure != null:
 			_sales_figure.play.call_deferred()
 
@@ -1518,11 +1527,21 @@ func _build() -> void:
 	b.position = Vector2((Style.SCREEN.x - NEW_GAME_SIZE.x) / 2.0, Style.SCREEN.y - NEW_GAME_BOTTOM - NEW_GAME_SIZE.y)
 	var caption := "Новая игра"
 	if after:
-		caption = "Итоги релиза"
+		# Пока волны идут, кнопка зовёт следующую карточку; потом рецензии и итоги.
+		if not _wave_plan.is_empty():
+			caption = NEXT_NAMES[_wave_plan[0]]
+		elif not after_record.bet_done:
+			caption = "Открыть оценки"
+		else:
+			caption = "Итоги релиза"
 	var bl := _label(caption, Style.FONT_H1, Style.INK)
 	bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	b.add_child(bl)
+	# Подпись может сделать кнопку шире и выше заданного: она растёт от центра и вверх, нижний
+	# край стоит над подсказками.
+	b.resized.connect(func() -> void:
+		b.position = Vector2((Style.SCREEN.x - b.size.x) / 2.0, Style.SCREEN.y - NEW_GAME_BOTTOM - b.size.y))
 	_chrome.add_child(b)
 	_new_index = _focusables.size()
 	_add_focusable(b, Jelly.button(b), bl)
@@ -1553,10 +1572,44 @@ func _build_waves() -> void:
 	_sales_figure = null
 	for kind in _waves_shown:
 		var c := _wave_card(kind)
-		col.add_child(c)
+		# Карточка лежит в гнезде, а не прямо в столбике: так её можно двигать при появлении.
+		var slot := Control.new()
+		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot.custom_minimum_size = c.get_combined_minimum_size()
+		c.minimum_size_changed.connect(func() -> void: slot.custom_minimum_size = c.get_combined_minimum_size())
+		slot.add_child(c)
+		col.add_child(slot)
 		_wave_focus[_focusables.size()] = kind
 		_wave_nodes[kind] = c
 		_add_focusable(c, Jelly.button(c, Style.R_CARD), null)
+
+
+## Новая карточка волны выезжает из-за левого края с перелётом, под ней расходится светлый
+## ореол, в конце она вздрагивает.
+func _wave_enter(node: PanelContainer) -> void:
+	node.position.x = -(Style.EDGE + WAVE_CARD.x)
+	node.modulate.a = 0.0
+	var tw := node.create_tween().set_parallel(true)
+	tw.tween_property(node, "position:x", 0.0, WAVE_IN_SECONDS).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+	tw.tween_property(node, "modulate:a", 1.0, WAVE_IN_SECONDS * 0.5)
+	tw.chain().tween_callback(_wave_flash.bind(node))
+
+
+func _wave_flash(node: PanelContainer) -> void:
+	var halo := Panel.new()
+	halo.show_behind_parent = true
+	halo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	halo.add_theme_stylebox_override("panel", Style.flat(Style.SURFACE_SOLID, Style.R_CARD, Color.TRANSPARENT, 0))
+	node.add_child(halo)
+	halo.position = Vector2.ZERO
+	halo.size = node.size
+	halo.pivot_offset = node.size / 2.0
+	halo.modulate.a = 0.7
+	var tw := halo.create_tween().set_parallel(true).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_property(halo, "scale", Vector2(1.12, 1.45), WAVE_HALO_SECONDS)
+	tw.tween_property(halo, "modulate:a", 0.0, WAVE_HALO_SECONDS)
+	tw.chain().tween_callback(halo.queue_free)
+	Jelly.poke(node, 1.6)
 
 
 ## Карточка волны: подпись мелко и главное одной строкой.
