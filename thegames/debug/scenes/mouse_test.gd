@@ -118,7 +118,7 @@ func _in_time() -> void:
 
 func _repeat() -> void:
 	# Неверные клавиши копят ошибки, поэтому каждая клавиша на свежей игре.
-	var keys: Array[StringName] = [GameInput.LEFT, GameInput.UP, GameInput.DOWN, GameInput.RIGHT, GameInput.A, GameInput.B]
+	var keys: Array[StringName] = [GameInput.LEFT, GameInput.UP, GameInput.DOWN, GameInput.RIGHT, GameInput.A]
 	for i in keys.size():
 		await _open(&"repeat")
 		await _click(game.call("_pad_center", i))

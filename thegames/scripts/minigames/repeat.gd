@@ -1,6 +1,6 @@
 extends Minigame
 ## «Повтори» (repeat, управление), каталог `docs/specs/minigames_catalog.md`.
-## Шесть клавиш-площадок: крестовина слева, A и B справа. Последовательность из 4-7 клавиш
+## Пять клавиш-площадок: крестовина слева, A справа (B убрана 2026-12-06). Последовательность из 4-7 клавиш
 ## показывается вспышками, у каждой клавиши свой тон, затем игрок повторяет. Три раунда до
 ## конца таймера (плейтест 2026-11-06). Счёт (2026-11-18): доля пройденных раундов минус
 ## штраф по порогу `GRACE` за ошибку; ошибки не кончают игру.
@@ -17,8 +17,8 @@ extends Minigame
 
 enum Phase { SHOW, INPUT, PAUSE }
 
-const KEYS: Array[StringName] = [GameInput.LEFT, GameInput.UP, GameInput.DOWN, GameInput.RIGHT, GameInput.A, GameInput.B]
-const TONES: Array[float] = [392.0, 440.0, 494.0, 523.0, 587.0, 659.0]
+const KEYS: Array[StringName] = [GameInput.LEFT, GameInput.UP, GameInput.DOWN, GameInput.RIGHT, GameInput.A]
+const TONES: Array[float] = [392.0, 440.0, 494.0, 523.0, 587.0]
 ## Три раунда на то же время, что раньше четыре (плейтест 2026-11-14, #131).
 const ROUNDS := 3
 ## Счёт: ошибка снижает на столько (три ошибки при всех раундах, прежнее «еле прошёл», 0,7).
@@ -52,9 +52,9 @@ var phase_time := 0.0
 var pause_left := START_DELAY
 var fake_key := -1
 var fake_left := 0.0
-var lit: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+var lit: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0]
 var lit_color: Array[Color] = []
-var shake: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+var shake: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0]
 var _players: Array[AudioStreamPlayer] = []
 var _miss_sound: AudioStreamPlayer
 var _bot_timer := 0.0
@@ -104,10 +104,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
-## Мышь (#83): клик по клавише на поле жмёт её; правая кнопка жмёт Ctrl, как клавиатурная.
+## Мышь (#83): клик по клавише на поле жмёт её; правая кнопка ничего не жмёт.
 func _mouse_action(button: MouseButton, pos: Vector2) -> StringName:
-	if button == MOUSE_BUTTON_RIGHT:
-		return GameInput.B
 	if button != MOUSE_BUTTON_LEFT:
 		return &""
 	for i in KEYS.size():
@@ -403,12 +401,11 @@ func _pad_center(key: int) -> Vector2:
 	var c := size / 2.0 + Vector2(0, 20)
 	var s := PAD + PAD_GAP
 	match key:
-		0: return c + Vector2(-s * 2.2, 0)           # ←
-		1: return c + Vector2(-s * 1.2, -s)          # ↑
-		2: return c + Vector2(-s * 1.2, s)           # ↓
-		3: return c + Vector2(-s * 0.2, 0)           # →
-		4: return c + Vector2(s * 1.4, s * 0.5)      # A
-		_: return c + Vector2(s * 2.4, -s * 0.5)     # B
+		0: return c + Vector2(-s * 1.9, 0)           # ←
+		1: return c + Vector2(-s * 0.9, -s)          # ↑
+		2: return c + Vector2(-s * 0.9, s)           # ↓
+		3: return c + Vector2(s * 0.1, 0)            # →
+		_: return c + Vector2(s * 1.9, 0)            # A
 
 
 func _draw() -> void:

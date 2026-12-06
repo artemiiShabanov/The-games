@@ -27,7 +27,7 @@ hint = "Запомни последовательность и повтори е
 mouse_hint = "клик по клавишам"
 time_seconds = 28.0
 scene = ExtResource("1_lskcg")
-inputs = Array[StringName]([&"move_left", &"move_right", &"move_up", &"move_down", &"action_a", &"action_b"])
+inputs = Array[StringName]([&"move_left", &"move_right", &"move_up", &"move_down", &"action_a"])
 params = Dictionary[StringName, Curve]({
 &"fake_share": SubResource("Curve_8s51a"),
 &"length": SubResource("Curve_mnmo2"),
