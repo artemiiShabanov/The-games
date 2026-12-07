@@ -44,6 +44,12 @@ static func boot() -> void:
 		# Язык под автотестом: `--lang=en`.
 		elif arg.begins_with("--lang=") and Lang.IDS.has(arg.trim_prefix("--lang=")):
 			language = arg.trim_prefix("--lang=")
+		# Стиль разработки под автотестом: `--dev-style=terminal`; `--dark` включает тёмный
+		# режим сразу, для тестовых сцен без забега.
+		elif arg == "--dev-style=terminal":
+			Style.dev_style = 1
+		elif arg == "--dark":
+			Style.dark = true
 	apply()
 
 

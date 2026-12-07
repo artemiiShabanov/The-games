@@ -360,8 +360,8 @@ func _draw() -> void:
 	var jelly := Jelly.on()
 	for i in HOLES:
 		var p := _hole_pos(i)
-		draw_circle(p, HOLE_R, Style.SURFACE_2)
-		draw_circle(p, PIT_R, Color(Style.INK, 0.1))
+		draw_dot(p, HOLE_R, Style.SURFACE_2)
+		draw_dot(p, PIT_R, Color(Style.INK, 0.1))
 	if jelly:
 		_rings.draw(self)
 	for i in HOLES:
@@ -375,13 +375,13 @@ func _draw() -> void:
 			else:
 				_moles[i].draw(self, col)
 		else:
-			draw_circle(_hole_pos(i), MOLE_R * sc, col)
+			draw_dot(_hole_pos(i), MOLE_R * sc, col)
 	var hcol := Style.INK_3 if stun > 0.0 else Style.INK
 	if jelly:
 		_hammer.draw(self, hcol)
 		_splash.draw_air(self, Vector2.ZERO)
 	else:
-		draw_circle(_hammer_pos(), HAMMER_R, hcol)
+		draw_dot(_hammer_pos(), HAMMER_R, hcol)
 	_draw_count()
 	_draw_slots()
 

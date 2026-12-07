@@ -451,7 +451,7 @@ func _draw() -> void:
 				c = Style.INK
 			elif phase == Phase.SHOW and j <= step:
 				c = Style.accent(0)
-			draw_circle(Vector2(x0 + j * gap, y), 8.0 * _pop_scale(_dot_pop, j), c)
+			draw_dot(Vector2(x0 + j * gap, y), 8.0 * _pop_scale(_dot_pop, j), c)
 	# Раунды справа сверху, под ними ошибки крестиками без предела (`draw_mistakes`).
 	var r := 7.0
 	var gap2 := 28.0
@@ -462,7 +462,7 @@ func _draw() -> void:
 			c = Style.SUCCESS
 		elif j == rounds_done and phase != Phase.PAUSE:
 			c = Style.INK
-		draw_circle(Vector2(rx + j * gap2, 60.0), r * _pop_scale(_round_pop, j), c)
+		draw_dot(Vector2(rx + j * gap2, 60.0), r * _pop_scale(_round_pop, j), c)
 	var pops: Array[float] = []
 	for j in errors:
 		pops.append(_err_pop[j].value if j < _err_pop.size() else 0.0)

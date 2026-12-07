@@ -17,7 +17,8 @@ static func rect(size_: Vector2, radius: float, points := 40) -> JellyShape:
 	var s := JellyShape.new()
 	s.size = size_
 	s.blob = SoftBlob.new(minf(size_.x, size_.y) / 2.0)
-	s.blob.set_shape(rect_outline(size_, radius, points))
+	# Терминал (проба 2026-12-07): углы прямые.
+	s.blob.set_shape(rect_outline(size_, radius if not Style.terminal() else 1.0, points))
 	s.blob.collide = false
 	s.blob.stretch_free = true
 	return s
@@ -54,7 +55,12 @@ static func rect_outline(size_: Vector2, radius: float, points := 40) -> PackedV
 	return out
 
 
+## В терминале (проба 2026-12-07) вместо круга квадрат того же охвата: там всё прямое.
 static func circle(r: float, points := 32) -> JellyShape:
+	if Style.terminal():
+		var q := rect(Vector2(r, r) * 1.8, 1.0, maxi(points, 44))
+		q.size = Vector2(r, r) * 2.0
+		return q
 	var s := JellyShape.new()
 	s.size = Vector2(r, r) * 2.0
 	s.blob = SoftBlob.new(r)
@@ -108,6 +114,11 @@ static func rect_points(size_: Vector2, radius: float, n: int) -> PackedVector2A
 func follow(delta: float, center: Vector2, angle := 0.0, scale := 1.0) -> void:
 	blob.angle = angle
 	blob.shape_scale = scale
+	# Терминал (проба 2026-12-07): фигура жёсткая, без качания и отставания.
+	if Style.terminal():
+		_started = true
+		blob.reset(center)
+		return
 	if not _started:
 		_started = true
 		blob.reset(center)
@@ -155,5 +166,5 @@ func draw_lifted(ci: CanvasItem, color: Color, lift: float, offset := Vector2.ZE
 	if blob.points.is_empty():
 		return
 	if lift > 0.2:
-		Jelly.fill(ci, contour(offset + Vector2(0.0, lift)), Jelly.lip_color(color))
+		Jelly.fill(ci, contour(offset + Vector2(0.0, lift if not Style.terminal() else minf(lift, 5.0))), Jelly.lip_color(color))
 	Jelly.fill(ci, contour(offset), color)

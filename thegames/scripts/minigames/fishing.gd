@@ -254,11 +254,11 @@ func _draw() -> void:
 			mid += p
 		mid /= maxf(1.0, _ball_jelly.blob.points.size())
 		_ball_jelly.draw(self, ball_color)
-		draw_circle(mid + Vector2(-6, -6), 5.0, Color(1, 1, 1, 0.7))
+		draw_dot(mid + Vector2(-6, -6), 5.0, Color(1, 1, 1, 0.7))
 	else:
 		var by := top + (1.0 - _shown_ball()) * TRACK_H
-		draw_circle(Vector2(cx, by), BALL_R, ball_color)
-		draw_circle(Vector2(cx - 6, by - 6), 5.0, Color(1, 1, 1, 0.7))
+		draw_dot(Vector2(cx, by), BALL_R, ball_color)
+		draw_dot(Vector2(cx - 6, by - 6), 5.0, Color(1, 1, 1, 0.7))
 	# Шкала справа: от стартовой трети до полной; в мармеладе пружинит вширь.
 	var gx := cx + TRACK_W / 2.0 + 48.0
 	var gauge_rect := Rect2(gx, top, GAUGE_W, TRACK_H)

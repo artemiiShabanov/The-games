@@ -125,6 +125,19 @@ func finish_score(s: float) -> void:
 	finished.emit(score)
 
 
+## Точка или кружок поля: в терминале (проба 2026-12-07) квадрат того же охвата. Мини-игры
+## зовут это вместо `draw_circle`.
+func draw_dot(center: Vector2, radius: float, color: Color, filled := true, width := -1.0, antialiased := false) -> void:
+	if not Style.terminal():
+		draw_circle(center, radius, color, filled, width, antialiased)
+		return
+	var half := Vector2.ONE * radius * 0.9
+	if filled:
+		draw_rect(Rect2(center - half, half * 2.0), color)
+	else:
+		draw_rect(Rect2(center - half, half * 2.0), color, false, maxf(width, 1.0))
+
+
 ## Потеря счёта за `n` ошибок при пороге `grace` (2026-11-19): до порога ошибка стоит мало,
 ## после него каждая резко поднимает шанс бага. Числа в `SprintTuning` (`mistake_soft`,
 ## `mistake_hard`).

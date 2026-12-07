@@ -405,5 +405,5 @@ func _draw_dots() -> void:
 			c = Style.SUCCESS if results[i] else Style.DANGER
 		var r := DOT_R * (1.3 if i == wall and running else 1.0)
 		r *= clampf(1.0 + _dots[i].value, 0.5, 1.8)
-		draw_circle(Vector2(x0 + i * DOT_GAP, y), r, c)
+		draw_dot(Vector2(x0 + i * DOT_GAP, y), r, c)
 	draw_mistakes(missed)

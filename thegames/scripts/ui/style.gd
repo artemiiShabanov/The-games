@@ -15,6 +15,19 @@ const LIGHT_BASE: Array[Color] = [Color("#F4F1EC"), Color("#FFFFFF"), Color("#EC
 		Color("#6F6A62"), Color("#A8A39A")]
 const DARK_BASE: Array[Color] = [Color("#151412"), Color("#23211E"), Color("#34312C"), Color("#F4F1EC"),
 		Color("#ADA79D"), Color("#716C63")]
+## Проба стиля «терминал» для разработки релиза (2026-12-07, не решение): зелёный фосфор на
+## чёрном, моноширинный шрифт, прямые углы с тонкой рамкой, без мармелада. `dev_style` выбирает
+## его вместо тёмной базы; смысловые цвета и акценты свои, терминальные, палитра игрока в
+## нём не участвует. Порядок цветов как в `LIGHT_BASE`, `_raw` и `_raw_accents`.
+const TERMINAL_BASE: Array[Color] = [Color("#030604"), Color("#070D08"), Color("#0F1F12"), Color("#6CFF8E"),
+		Color("#3BB25A"), Color("#1F6B34")]
+const TERMINAL_COLORS: Array[Color] = [Color("#4DE8E0"), Color("#6CFF8E"), Color("#B8FF6C"), Color("#FF5468"),
+		Color("#FFB627"), Color("#FF8A3C")]
+const TERMINAL_ACCENTS: Array[Color] = [Color("#FFB627"), Color("#4DE8E0"), Color("#FF5468"), Color("#E8FFE8"),
+		Color("#C77DFF")]
+const DEV_STYLES: Array[String] = ["тёмный", "терминал"]  # i18n: skip
+## Стиль разработки релиза: номер в `DEV_STYLES`.
+static var dev_style := 0
 ## Светлый фон оболочки вне зависимости от режима: пиксельная студия и дебаг-меню.
 const PAPER := Color("#F4F1EC")
 const STUDIO_INK := Color("#1E2A4A")
@@ -80,6 +93,22 @@ static func set_dark(on: bool) -> void:
 		theme_node.call(&"apply")
 
 
+## Идёт ли сейчас разработка в стиле «терминал».
+static func terminal() -> bool:
+	return dark and dev_style == 1
+
+
+## Сменить стиль разработки; если разработка идёт, перекрашивает сразу.
+static func set_dev_style(i: int) -> void:
+	i = clampi(i, 0, DEV_STYLES.size() - 1)
+	if dev_style == i:
+		return
+	dev_style = i
+	if dark:
+		dark = false
+		set_dark(true)
+
+
 ## Цвет палитры под текущий режим: на тёмном подтянут до `DARK_MIN_VALUE`.
 static func _lit(c: Color) -> Color:
 	if not dark or c.v >= DARK_MIN_VALUE:
@@ -89,7 +118,7 @@ static func _lit(c: Color) -> Color:
 
 ## Раскладывает базу режима и цвета палитры по токенам.
 static func _apply() -> void:
-	var base := DARK_BASE if dark else LIGHT_BASE
+	var base := (TERMINAL_BASE if dev_style == 1 else DARK_BASE) if dark else LIGHT_BASE
 	BG = base[0]
 	SURFACE = base[1]
 	SURFACE_SOLID = base[1]
@@ -109,6 +138,19 @@ static func _apply() -> void:
 	TINT_ACCENT = tint(ACCENT)
 	for i in mini(accents.size(), _raw_accents.size()):
 		accents[i] = _lit(_raw_accents[i])
+	if terminal():
+		FOCUS = TERMINAL_COLORS[0]
+		MONEY = TERMINAL_COLORS[1]
+		SUCCESS = TERMINAL_COLORS[2]
+		DANGER = TERMINAL_COLORS[3]
+		ACCENT = TERMINAL_COLORS[4]
+		BUG = TERMINAL_COLORS[5]
+		for i in mini(accents.size(), TERMINAL_ACCENTS.size()):
+			accents[i] = TERMINAL_ACCENTS[i]
+		TINT_PLUS = tint(MONEY)
+		TINT_MINUS = tint(DANGER)
+		TINT_LOCK = tint(FOCUS)
+		TINT_ACCENT = tint(ACCENT)
 
 
 static func load_palette(id: StringName) -> UiPalette:
@@ -277,8 +319,12 @@ static func format_price(n: int) -> String:
 static func flat(color: Color, radius: int, border: Color = Color.TRANSPARENT, pad: int = 10) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = color
-	sb.set_corner_radius_all(radius)
+	sb.set_corner_radius_all(radius if not terminal() else 0)
 	sb.set_content_margin_all(pad)
+	# Терминал: тёмные плашки без скруглений в тонкой зелёной рамке.
+	if terminal() and border.a <= 0.0 and color.a > 0.5 and color.get_luminance() < 0.2:
+		sb.set_border_width_all(2)
+		sb.border_color = INK_3
 	if border.a > 0.0:
 		sb.set_border_width_all(FOCUS_WIDTH)
 		sb.border_color = border
@@ -292,7 +338,7 @@ static func focus_ring(object_radius: int) -> StyleBoxFlat:
 	sb.draw_center = false
 	sb.set_border_width_all(FOCUS_WIDTH)
 	sb.border_color = FOCUS
-	sb.set_corner_radius_all(object_radius + FOCUS_OFFSET)
+	sb.set_corner_radius_all(object_radius + FOCUS_OFFSET if not terminal() else 0)
 	sb.set_expand_margin_all(FOCUS_OFFSET + FOCUS_WIDTH)
 	return sb
 

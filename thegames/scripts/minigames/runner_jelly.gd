@@ -277,6 +277,8 @@ static func fill(ci: CanvasItem, poly: PackedVector2Array, col: Color) -> void:
 ## Контур скруглённого прямоугольника от (0, 0) до `size` с частыми точками на сторонах, чтобы
 ## его можно было гнуть.
 static func rounded_rect(size: Vector2, r: float, corner_steps: int, side_steps: int) -> PackedVector2Array:
+	if Style.terminal():
+		r = minf(r, 1.0)
 	var out := PackedVector2Array()
 	var corners := [Vector2(size.x - r, r), Vector2(size.x - r, size.y - r), Vector2(r, size.y - r), Vector2(r, r)]
 	var starts := [-PI / 2.0, 0.0, PI / 2.0, PI]

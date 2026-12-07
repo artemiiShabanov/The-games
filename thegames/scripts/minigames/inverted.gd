@@ -565,7 +565,7 @@ func _draw() -> void:
 		var half := PackedVector2Array()
 		for k in 17:
 			half.append(at + Vector2.from_angle(-PI / 4.0 + PI * k / 16.0) * SWITCH_R)
-		draw_circle(at, SWITCH_R, Style.INK)
+		draw_dot(at, SWITCH_R, Style.INK)
 		draw_colored_polygon(half, Style.accent(0))
 		draw_arc(at, SWITCH_R + 5.0, 0.0, TAU, 32, Color(Style.INK, 0.25), 2.0, true)
 	# Стены прямоугольниками с нахлёстом на полтолщины, чтобы углы сходились без зазоров.
@@ -591,7 +591,7 @@ func _draw() -> void:
 	if jelly and not jelly_dot.blob.points.is_empty():
 		jelly_dot.draw(self, dot_color)
 	else:
-		draw_circle(_dot_screen, DOT_R, dot_color)
+		draw_dot(_dot_screen, DOT_R, dot_color)
 	if jelly:
 		_fx.draw_air(self, Vector2.ZERO)
 	# Лабиринты справа сверху, левее подпись режима: что сейчас двигается (внизу её закрывал
@@ -610,4 +610,4 @@ func _draw() -> void:
 			col = Style.SUCCESS
 		elif j == maze_index:
 			col = Style.INK
-		draw_circle(Vector2(x0 + j * gap, 60.0), r, col)
+		draw_dot(Vector2(x0 + j * gap, 60.0), r, col)

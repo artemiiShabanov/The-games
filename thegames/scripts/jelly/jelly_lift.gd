@@ -82,7 +82,8 @@ func _process(delta: float) -> void:
 	if target <= 0.0 and spring.value < 0.2:
 		spring.value = 0.0
 		spring.velocity = 0.0
-	var show := spring.value > 0.2 and host.is_visible_in_tree()
+	# В терминале толщины нет: плоские плашки в рамке.
+	var show := spring.value > 0.2 and host.is_visible_in_tree() and not Style.terminal()
 	visible = show
 	if _sibling and show:
 		# Сосед не наследует от хозяина ни места, ни проявления.

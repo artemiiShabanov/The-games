@@ -439,4 +439,4 @@ func _draw() -> void:
 		if j < _jelly_dots.size():
 			_jelly_dots[j].draw_lifted(self, c, lift if j == wave_index and not done_this else 0.0)
 		else:
-			draw_circle(_dot_pos(j), DOT_R, c)
+			draw_dot(_dot_pos(j), DOT_R, c)

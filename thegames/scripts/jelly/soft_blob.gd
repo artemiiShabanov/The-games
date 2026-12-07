@@ -68,7 +68,8 @@ static func polygon_shape(sides: int, r: float, n: int, blunt := 0.94) -> Packed
 	for i in n:
 		var a := -PI / 2.0 + TAU * i / n
 		var local := fposmod(a + PI / 2.0, seg) - seg / 2.0
-		var rr := minf(r * cos(PI / sides) / cos(local), r * blunt)
+		# В терминале острия не притуплены.
+		var rr := minf(r * cos(PI / sides) / cos(local), r * (blunt if not Style.terminal() else 1.0))
 		out.append(Vector2(cos(a), sin(a)) * rr)
 	return out
 

@@ -334,11 +334,11 @@ func _draw() -> void:
 		var col := _lamp_color(i)
 		var p := _light_pos(i) + Vector2(_shake_x(), 0.0)
 		if light_on(i):
-			draw_circle(p, LIGHT_R + 14.0, Color(col, 0.16))
+			draw_dot(p, LIGHT_R + 14.0, Color(col, 0.16))
 		if jelly:
 			_lamps[i].draw(self, col)
 		else:
-			draw_circle(p, LIGHT_R * (1.0 if light_on(i) else 0.9), col)
+			draw_dot(p, LIGHT_R * (1.0 if light_on(i) else 0.9), col)
 	if jelly:
 		_splash.draw_air(self, Vector2.ZERO)
 	_draw_rounds(housing)
@@ -365,7 +365,7 @@ func _draw_rounds(housing: Rect2) -> void:
 		if i == round_index and outcomes[i] == Outcome.PENDING and phase != Phase.DONE:
 			r *= 1.3
 		r *= clampf(1.0 + _dots[i].value, 0.5, 1.8)
-		draw_circle(Vector2(x0 + i * DOT_GAP, y), r, c)
+		draw_dot(Vector2(x0 + i * DOT_GAP, y), r, c)
 
 
 ## Реакция раунда под табло: мс зелёным, медленная серым, фальстарт красным словом. Видна от

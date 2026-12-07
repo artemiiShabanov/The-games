@@ -381,15 +381,15 @@ func _draw() -> void:
 		else:
 			var center := _swatch_center(c)
 			if lift > 0.2:
-				draw_circle(center + Vector2(0.0, lift), SWATCH_R, Jelly.lip_color(Style.accent(c)))
-			draw_circle(center, SWATCH_R, Style.accent(c))
+				draw_dot(center + Vector2(0.0, lift), SWATCH_R, Jelly.lip_color(Style.accent(c)))
+			draw_dot(center, SWATCH_R, Style.accent(c))
 	# Ходы справа сверху: потрачено тёмным, осталось светлым; картинки точками слева от них.
 	var r := 7.0
 	var gap := 24.0
 	var x0 := size.x - 48.0 - (budget - 1) * gap
 	for i in budget:
 		var mv := _move_spring[i].value if i < _move_spring.size() else 0.0
-		draw_circle(Vector2(x0 + i * gap, 60.0), r * (1.0 + mv), Style.INK if i < used else Style.SURFACE_2)
+		draw_dot(Vector2(x0 + i * gap, 60.0), r * (1.0 + mv), Style.INK if i < used else Style.SURFACE_2)
 	for p in PICTURES:
 		var c := Style.SURFACE_2
 		if p < picture or (p == picture and done_left > 0.0):
@@ -397,7 +397,7 @@ func _draw() -> void:
 		elif p == picture:
 			c = Style.INK
 		var pv := _picture_spring[p].value if p < _picture_spring.size() else 0.0
-		draw_circle(Vector2(x0 - 60.0 - (PICTURES - 1 - p) * gap, 60.0), r * (1.0 + pv), c)
+		draw_dot(Vector2(x0 - 60.0 - (PICTURES - 1 - p) * gap, 60.0), r * (1.0 + pv), c)
 	# Ошибки крестиками под ходами.
 	draw_mistakes(errors, 0, 1)
 

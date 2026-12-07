@@ -120,6 +120,16 @@ static func need_scaled_oversampling(factor: float) -> void:
 
 
 static func _font(weight: int, scaled: bool) -> Font:
+	# Терминал: весь текст разработки моноширинным системным шрифтом.
+	if Style.terminal():
+		var mono_key := -weight
+		if not _fonts.has(mono_key):
+			var f := SystemFont.new()
+			f.font_names = PackedStringArray(["Menlo", "Monaco", "Consolas", "DejaVu Sans Mono", "monospace"])
+			f.font_weight = weight
+			f.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
+			_fonts[mono_key] = f
+		return _fonts[mono_key]
 	var key := weight * 2 + (1 if scaled else 0)
 	if _fonts.has(key):
 		return _fonts[key]
@@ -161,6 +171,9 @@ static func fill(ci: CanvasItem, poly: PackedVector2Array, col: Color) -> void:
 ## Цвет бортика под цветом `base` (как у `JellyLift`): белый в тёплый серый, светлый чуть
 ## темнее, цветной заметно темнее, тёмный светлее.
 static func lip_color(base: Color) -> Color:
+	# Терминал (проба 2026-12-07): вместо толщины яркая черта под выбранным, как курсор.
+	if Style.terminal():
+		return Style.ACCENT if base.is_equal_approx(Style.INK) or base.is_equal_approx(Style.SUCCESS) else Style.INK
 	var tu := tuning()
 	var lum := base.get_luminance()
 	var lip: Color
@@ -176,8 +189,9 @@ static func lip_color(base: Color) -> Color:
 	return lip
 
 
+## В стиле «терминал» (проба 2026-12-07) движения мармелада нет совсем.
 static func on() -> bool:
-	return enabled
+	return enabled and not Style.terminal()
 
 
 static func tuning() -> JellyTuning:

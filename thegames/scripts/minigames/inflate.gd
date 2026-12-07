@@ -241,10 +241,10 @@ func _draw() -> void:
 		var color := Style.accent(balloon % 2)
 		draw_line(center + Vector2(0.0, r), center + Vector2(sin(age * 3.0) * 10.0, r + 70.0), Color(Style.INK, 0.35), 3.0, true)
 		draw_set_transform(center + Vector2(0.0, 8.0), 0.0, Vector2(1.0 + squash, 1.0 - squash))
-		draw_circle(Vector2.ZERO, r, Color(Style.INK, 0.12))
+		draw_dot(Vector2.ZERO, r, Color(Style.INK, 0.12))
 		draw_set_transform(center, 0.0, Vector2(1.0 + squash, 1.0 - squash))
-		draw_circle(Vector2.ZERO, r, color)
-		draw_circle(Vector2(-r * 0.32, -r * 0.34), r * 0.2, Color(1.0, 1.0, 1.0, 0.5))
+		draw_dot(Vector2.ZERO, r, color)
+		draw_dot(Vector2(-r * 0.32, -r * 0.34), r * 0.2, Color(1.0, 1.0, 1.0, 0.5))
 		draw_colored_polygon(PackedVector2Array([Vector2(-9.0, r - 2.0), Vector2(9.0, r - 2.0), Vector2(0.0, r + 14.0)]), color.darkened(0.15))
 		draw_set_transform(Vector2.ZERO)
 	if jelly:
@@ -276,7 +276,7 @@ func _draw_end(center: Vector2) -> void:
 	var r := _end_radius * (1.0 - 0.65 * k)
 	var at := center + Vector2(sin(k * 14.0) * 16.0 * (1.0 - k), 220.0 * k * k)
 	draw_set_transform(at, sin(k * 9.0) * 0.5, Vector2(1.0 - 0.25 * k, 1.0 + 0.2 * k))
-	draw_circle(Vector2.ZERO, r, Color(color.darkened(0.12 * k), 1.0 - 0.5 * k))
+	draw_dot(Vector2.ZERO, r, Color(color.darkened(0.12 * k), 1.0 - 0.5 * k))
 	draw_set_transform(Vector2.ZERO)
 
 
@@ -290,5 +290,5 @@ func _draw_dots() -> void:
 			c = Style.SUCCESS if results[i] else Style.DANGER
 		var r := DOT_R * (1.3 if i == balloon and running else 1.0)
 		r *= clampf(1.0 + _dots[i].value, 0.5, 1.8)
-		draw_circle(Vector2(x0 + i * DOT_GAP, y), r, c)
+		draw_dot(Vector2(x0 + i * DOT_GAP, y), r, c)
 	draw_mistakes(missed)

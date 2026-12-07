@@ -103,10 +103,86 @@ var _resumes := 0
 var _pause: PauseMenu
 ## Притенение студии под карточками и экранами (плейтест 2026-11-11): на главном экране без
 ## окон его нет, на всём остальном поверх студии есть.
+## Переход стиля «терминал» (проба 2026-12-07) вместо круга: по колонкам снизу вверх
+## набегают цифры и закрывают студию тенью, голова колонки яркая, хвост гаснет; пока переход
+## идёт, по экрану помехи (сдвиг строк, расслоение цвета, шум). На выходе тень
+## сворачивается обратно вниз: разработка это отдельный мир под студией. `open` и тайминги те же, что у круга; `leaving` 1 на выходе.
+const MATRIX_SHADER := """
+shader_type canvas_item;
+render_mode unshaded;
+uniform sampler2D screen_tex : hint_screen_texture, filter_linear;
+uniform float open = 1.0;
+uniform float leaving = 0.0;
+uniform vec4 shade : source_color = vec4(0.0, 0.0, 0.0, 0.8);
+uniform vec2 canvas = vec2(1920.0, 1080.0);
+uniform vec3 glow = vec3(0.42, 1.0, 0.56);
+
+const int BITS[10] = { 31599, 11415, 29671, 29647, 23497, 31183, 31215, 29257, 31727, 31695 };
+
+float hash(vec2 p) {
+	p = fract(p * vec2(123.34, 456.21));
+	p += dot(p, p + 45.32);
+	return fract(p.x * p.y);
+}
+
+// Цифра 3 на 5 точек в клетке.
+float digit(int d, vec2 f) {
+	vec2 g = (f - vec2(0.22, 0.16)) / vec2(0.56, 0.68);
+	if (g.x < 0.0 || g.x >= 1.0 || g.y < 0.0 || g.y >= 1.0) {
+		return 0.0;
+	}
+	int col = int(g.x * 3.0);
+	int row = int(g.y * 5.0);
+	return float((BITS[d] >> ((4 - row) * 3 + (2 - col))) & 1);
+}
+
+void fragment() {
+	vec2 px = UV * canvas;
+	float fill = clamp(1.0 - open, 0.0, 1.0);
+	// Сила помех: ноль в начале и в конце перехода.
+	float act = sin(3.14159 * fill);
+	float tick = floor(TIME * 20.0);
+	float band = floor(px.y / 18.0);
+	float torn = step(0.86, hash(vec2(band, tick))) * act;
+	float shift = (hash(vec2(band, tick + 7.0)) - 0.5) * 0.06 * torn;
+	vec3 scr = texture(screen_tex, SCREEN_UV + vec2(shift, 0.0)).rgb;
+	scr.r = texture(screen_tex, SCREEN_UV + vec2(shift + 0.004 * act, 0.0)).r;
+	vec2 grid = (px + vec2(shift * canvas.x, 0.0)) / vec2(24.0, 32.0);
+	vec2 cell = floor(grid);
+	vec2 f = fract(grid);
+	float rows = canvas.y / 32.0 + 4.0;
+	float delay = hash(vec2(cell.x, 3.0)) * 0.45;
+	float speed = 1.0 + hash(vec2(cell.x, 9.0)) * 0.6;
+	float cover;
+	float bright;
+	if (leaving < 0.5) {
+		// Вход снизу вверх: разработка поднимается из-под экрана (строка считается от низа).
+		float from_bottom = ceil(canvas.y / 32.0) - 1.0 - cell.y;
+		float behind = (fill * 1.45 - delay) * speed * rows - 0.5 - from_bottom;
+		cover = step(0.0, behind);
+		bright = cover * exp(-behind * 0.3);
+	} else {
+		float ahead = cell.y - (open * 1.45 - delay) * speed * rows + 0.5;
+		cover = step(0.0, ahead);
+		bright = cover * exp(-ahead * 0.3);
+	}
+	int d = clamp(int(hash(cell + floor(TIME * 8.0 + hash(cell) * 8.0)) * 10.0), 0, 9);
+	float glyph = digit(d, f);
+	vec3 col = mix(scr, shade.rgb, cover * shade.a);
+	// Голова колонки почти белая, хвост зелёный; за закрытой тенью редкие цифры едва тлеют.
+	col += glow * glyph * (bright + cover * 0.06 * step(0.6, hash(cell)));
+	col += vec3(glyph * smoothstep(0.7, 1.0, bright) * 0.6);
+	col += glow * torn * 0.08;
+	col += vec3((hash(px + tick) - 0.5) * 0.12 * act);
+	COLOR = vec4(col, 1.0);
+}
+"""
+
 var _dim: ColorRect
 ## Тень фокуса на время разработки и её материал; выключатель в дебаг-меню.
 var _focus: ColorRect
 var _focus_material: ShaderMaterial
+var _matrix_material: ShaderMaterial
 var _focus_tween: Tween
 var _dark_dev := true
 var _focus_on := false
@@ -205,6 +281,12 @@ func _ready() -> void:
 	_focus_material.set_shader_parameter("open", 1.0)
 	_focus_material.set_shader_parameter("shade", Style.FOCUS_SHADE)
 	_focus.material = _focus_material
+	var matrix_shader := Shader.new()
+	matrix_shader.code = MATRIX_SHADER
+	_matrix_material = ShaderMaterial.new()
+	_matrix_material.shader = matrix_shader
+	_matrix_material.set_shader_parameter("open", 1.0)
+	_matrix_material.set_shader_parameter("shade", Color(Style.TERMINAL_BASE[0], 0.9))
 	_focus.visible = false
 	add_child(_focus)
 	Debug.add_toggle(SECTION, "Тёмная разработка релиза", func() -> bool: return _dark_dev,  # i18n: skip
@@ -1279,6 +1361,10 @@ func _sync_focus() -> void:
 	var to := 0.0 if on else 1.0
 	_focus.visible = true
 	_focus_material.set_shader_parameter("aspect", size.x / maxf(size.y, 1.0))
+	# Терминал: вместо круга цифровой дождь; на выходе стиль уже светлый, смотрим выбор.
+	_focus.material = _matrix_material if Style.dev_style == 1 else _focus_material
+	_matrix_material.set_shader_parameter("canvas", size)
+	_matrix_material.set_shader_parameter("leaving", 0.0 if on else 1.0)
 	if Debug.skip_cards:
 		_set_focus_open(to)
 		return
@@ -1297,6 +1383,7 @@ func _set_dark_dev(v: bool) -> void:
 
 func _set_focus_open(v: float) -> void:
 	_focus_material.set_shader_parameter("open", v)
+	_matrix_material.set_shader_parameter("open", v)
 	_focus.visible = v < 0.999
 
 

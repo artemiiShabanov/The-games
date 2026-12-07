@@ -248,6 +248,6 @@ func _draw() -> void:
 	_splash.draw_air(self, Vector2.ZERO)
 	# Пары точками, ошибки крестиками справа сверху.
 	for j in pairs_total:
-		draw_circle(Vector2(size.x - 48.0 - (pairs_total - 1 - j) * 28.0, 92.0), 7.0,
+		draw_dot(Vector2(size.x - 48.0 - (pairs_total - 1 - j) * 28.0, 92.0), 7.0,
 				Style.SUCCESS if j < found else Style.SURFACE_2)
 	draw_mistakes(errors)

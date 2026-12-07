@@ -280,7 +280,8 @@ func _make_intro_card(def: MinigameDef) -> Control:
 	# полоса вверху.
 	column.add_child(_label(def.owner_name().to_upper(), Style.FONT_BODY, Style.INK_2))
 	column.add_child(_spacer(16))
-	column.add_child(_label(def.verb, Style.FONT_VERB, Style.INK))
+	# Терминал: глагол как команда в строке ввода.
+	column.add_child(_label("> %s_" % def.verb.to_lower() if Style.terminal() else def.verb, Style.FONT_VERB, Style.INK))
 	# Правила одной строкой всегда (2026-12-07): экран ждёт нажатия, прочитать есть когда.
 	column.add_child(_spacer(8))
 	column.add_child(_label(def.hint, Style.FONT_H2, Style.INK_2))

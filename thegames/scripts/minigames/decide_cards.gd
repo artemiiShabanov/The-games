@@ -437,7 +437,7 @@ func _draw() -> void:
 	draw_mistakes(errors)
 	var dx := size.x - 48.0 - (cards_total - 1) * 20.0
 	for j in cards_total:
-		draw_circle(Vector2(dx + j * 20.0, 92.0), 5.0, Style.INK if j < decided else Style.SURFACE_2)
+		draw_dot(Vector2(dx + j * 20.0, 92.0), 5.0, Style.INK if j < decided else Style.SURFACE_2)
 
 
 ## Правило словами в ряд (плейтест 2026-11-11, #86): «чётное», «нечётное», цвет словом своего

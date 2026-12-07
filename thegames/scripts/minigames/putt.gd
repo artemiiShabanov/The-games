@@ -422,7 +422,7 @@ func _draw() -> void:
 		if jelly:
 			_ball.draw(self, col)
 		else:
-			draw_circle(_ball_pos(), BALL_R * _ball_scale(), col)
+			draw_dot(_ball_pos(), BALL_R * _ball_scale(), col)
 	if jelly:
 		_splash.draw_air(self, Vector2.ZERO)
 	_draw_dots()
@@ -435,8 +435,8 @@ func _draw_ground() -> void:
 	var x1 := size.x - 56.0
 	var gy := _gy()
 	var cap := GROUND_H / 2.0
-	draw_circle(Vector2(x0 + cap, gy + cap), cap, Style.SURFACE_2)
-	draw_circle(Vector2(x1 - cap, gy + cap), cap, Style.SURFACE_2)
+	draw_dot(Vector2(x0 + cap, gy + cap), cap, Style.SURFACE_2)
+	draw_dot(Vector2(x1 - cap, gy + cap), cap, Style.SURFACE_2)
 	# Верх плиты: частый шаг, а в ширине лунки точки выемки (у неё почти отвесные стенки).
 	var half := cup_w / 2.0 * _k()
 	var cx := _sx(_cup_x)
@@ -477,12 +477,12 @@ func _draw_bar() -> void:
 	var col := Style.accent(0)
 	var y := _gy() + BAR_Y + BAR_W / 2.0
 	draw_line(Vector2(BALL_X, y), Vector2(tip, y), col, BAR_W)
-	draw_circle(Vector2(BALL_X, y), BAR_W / 2.0, col)
+	draw_dot(Vector2(BALL_X, y), BAR_W / 2.0, col)
 	var top := Vector2(tip, _gy() - TIP_H + TIP_W / 2.0)
 	var bottom := Vector2(tip, y)
 	draw_line(top, bottom, col, TIP_W)
-	draw_circle(top, TIP_W / 2.0, col)
-	draw_circle(bottom, TIP_W / 2.0, col)
+	draw_dot(top, TIP_W / 2.0, col)
+	draw_dot(bottom, TIP_W / 2.0, col)
 
 
 ## Ветер: над лункой от одной до трёх галочек в сторону, куда сдует шар; уровень это число
@@ -500,7 +500,7 @@ func _draw_arrow() -> void:
 		draw_polyline(PackedVector2Array([Vector2(back, y - CHEVRON_H), tip, Vector2(back, y + CHEVRON_H)]),
 				Style.INK_2, ARROW_W, true)
 		for p: Vector2 in [Vector2(back, y - CHEVRON_H), tip, Vector2(back, y + CHEVRON_H)]:
-			draw_circle(p, ARROW_W / 2.0, Style.INK_2)
+			draw_dot(p, ARROW_W / 2.0, Style.INK_2)
 
 
 ## Пять кружков лунок сверху по центру: забитые `success`, текущая крупнее.
@@ -513,7 +513,7 @@ func _draw_dots() -> void:
 		if i == holes and running:
 			r *= 1.3
 		r *= clampf(1.0 + _dots[i].value, 0.5, 1.8)
-		draw_circle(Vector2(x0 + i * DOT_GAP, y), r, c)
+		draw_dot(Vector2(x0 + i * DOT_GAP, y), r, c)
 
 
 ## Промахи крестиками справа сверху (`draw_mistakes`).

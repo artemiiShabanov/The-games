@@ -232,7 +232,7 @@ func _draw() -> void:
 	var stretch := clampf(_shown_pos() / finish_at, 0.0, 1.0)
 	var post := _post_pos()
 	_draw_band(post, rp, stretch)
-	draw_circle(post, 10.0, Style.INK)
+	draw_dot(post, 10.0, Style.INK)
 	# След из «»» моноширинным шрифтом поверх резинки: гуще, чем быстрее бегунок.
 	var mono := Style.mono_font()
 	var n := int((rp.x - r.position.x - RUNNER_R) / TRAIL_STEP)
@@ -246,7 +246,7 @@ func _draw() -> void:
 	if jelly:
 		_runner.draw(self, color)
 	else:
-		draw_circle(rp, RUNNER_R, color)
+		draw_dot(rp, RUNNER_R, color)
 	# Клавиши ← →: следующая залита, нажатая поджимается.
 	for i in 2:
 		var kr := _key_rect(i)

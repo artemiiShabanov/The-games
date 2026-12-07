@@ -276,7 +276,7 @@ func _draw_dots() -> void:
 			c = Style.SUCCESS if results[i] else Style.INK_3
 		elif i == results.size() and state != State.NONE:
 			c = Style.INK
-		draw_circle(Vector2(x0 + i * gap, 60.0), r, c)
+		draw_dot(Vector2(x0 + i * gap, 60.0), r, c)
 	draw_mistakes(misses, 0, 1)
 
 
@@ -307,7 +307,7 @@ func _draw_shape(pos: Vector2, scale_: float, col: Color, alpha: float, blur: fl
 	var radius := SHAPE_R * scale_
 	if blur > 0.0:
 		for k in 6:
-			draw_circle(pos, radius * (1.6 - k * 0.15), Color(col, 0.07 * blur * alpha))
+			draw_dot(pos, radius * (1.6 - k * 0.15), Color(col, 0.07 * blur * alpha))
 	if alpha > 0.0 and blur < 1.0:
 		var pts := _polygon(Vector2.ZERO, radius, cur_sides, 0.0)
 		if wobble_age > 0.0:
@@ -334,7 +334,7 @@ func _draw_outline(pts: PackedVector2Array, col: Color, width: float) -> void:
 	closed.append(pts[0])
 	draw_polyline(closed, col, width, true)
 	for p in pts:
-		draw_circle(p, width / 2.0, col)
+		draw_dot(p, width / 2.0, col)
 
 
 # --- Мармелад (прототип, ветка proto/jelly) -------------------------------------------------
@@ -460,6 +460,6 @@ func _draw_jelly() -> void:
 	var at := Vector2(pose.x, pose.y)
 	if blur > 0.0:
 		for k in 6:
-			draw_circle(at, SHAPE_R * pose.w * (1.6 - k * 0.15), Color(col, 0.07 * blur * alpha))
+			draw_dot(at, SHAPE_R * pose.w * (1.6 - k * 0.15), Color(col, 0.07 * blur * alpha))
 	if alpha > 0.0 and blur < 1.0:
 		RunnerJelly.fill(self, jelly_shape.polygon(Vector2.ZERO, 2), Color(col, alpha * (1.0 - blur * 0.6)))

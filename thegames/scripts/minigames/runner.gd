@@ -343,7 +343,7 @@ func _draw() -> void:
 	if safe_left > 0.0 and int(safe_left * 12.0) % 2 == 0:
 		col.a *= 0.4
 	draw_set_transform(pos, 0.0, Vector2(sx_scale, sy_scale))
-	draw_circle(Vector2.ZERO, DOT_R, col)
+	draw_dot(Vector2.ZERO, DOT_R, col)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_draw_hud()
 
@@ -366,7 +366,7 @@ func _draw_hud() -> void:
 	var bar_x := size.x * 0.3
 	var bar_w := size.x * 0.4
 	draw_line(Vector2(bar_x, 60.0), Vector2(bar_x + bar_w, 60.0), Style.SURFACE_2, 4.0, true)
-	draw_circle(Vector2(bar_x + bar_w * clampf(world_x / track_length, 0.0, 1.0), 60.0), 7.0, Style.INK)
+	draw_dot(Vector2(bar_x + bar_w * clampf(world_x / track_length, 0.0, 1.0), 60.0), 7.0, Style.INK)
 	var pops: Array[float] = []
 	if Jelly.on() and jelly != null:
 		for p in jelly.pops:

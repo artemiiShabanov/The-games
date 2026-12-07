@@ -411,7 +411,7 @@ func _draw() -> void:
 		else:
 			var ring_r := RING_R + 8.0 * pop + 4.0 * beat_pulse
 			if held[lane] or pop > 0.0:
-				draw_circle(Vector2(sx, hit_y), ring_r, Color(col, 0.25 + 0.35 * pop))
+				draw_dot(Vector2(sx, hit_y), ring_r, Color(col, 0.25 + 0.35 * pop))
 			draw_arc(Vector2(sx, hit_y), ring_r, 0.0, TAU, 64, col, 5.0 + 2.0 * beat_pulse, true)
 		var glyph := LANE_GLYPHS[lane]
 		var w := font.get_string_size(glyph, HORIZONTAL_ALIGNMENT_CENTER, -1, 40).x
@@ -440,11 +440,11 @@ func _draw() -> void:
 				tail_y = minf(tail_y, hit_y)
 			var top := maxf(tail_y, TOP_Y - NOTE_R)
 			draw_rect(Rect2(x - NOTE_R * 0.45, top, NOTE_R * 0.9, maxf(y - top, 0.0)), Color(col, 0.55))
-			draw_circle(Vector2(x, top), NOTE_R * 0.45, Color(col, 0.55))
+			draw_dot(Vector2(x, top), NOTE_R * 0.45, Color(col, 0.55))
 		if jelly and n.body != null:
 			n.body.draw(self, col)
 		else:
-			draw_circle(Vector2(x, y), NOTE_R * pose.w, col)
+			draw_dot(Vector2(x, y), NOTE_R * pose.w, col)
 	if jelly:
 		_splash.draw_air(self, Vector2.ZERO)
 	# Счёт нот справа сверху: попадания зелёные, промахи серые; решённый кружок подпрыгивает.
@@ -458,6 +458,6 @@ func _draw() -> void:
 		elif n.state == NoteState.MISS:
 			c = Style.INK_3
 		var bounce := _dots[n.order].value if n.order < _dots.size() else 0.0
-		draw_circle(Vector2(x0 + n.order * gap, 60.0), r * clampf(1.0 + bounce, 0.5, 1.8), c)
+		draw_dot(Vector2(x0 + n.order * gap, 60.0), r * clampf(1.0 + bounce, 0.5, 1.8), c)
 	# Под нотами ошибки: промахи и лишние нажатия вместе, без предела.
 	draw_mistakes(misses + false_presses, 0, 1)

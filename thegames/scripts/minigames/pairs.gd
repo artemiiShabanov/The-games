@@ -347,7 +347,7 @@ func _draw() -> void:
 			_draw_shape(kinds[i], Vector2.ZERO, CARD * 0.28, _kind_color(kinds[i]) if not matched[i] else Style.SUCCESS)
 		elif not shown:
 			# Рубашка: точка по центру.
-			draw_circle(Vector2.ZERO, 8.0, Style.INK_3)
+			draw_dot(Vector2.ZERO, 8.0, Style.INK_3)
 		draw_set_transform(Vector2.ZERO)
 	# Брызги пары поверх карточек.
 	_fx.draw_air(self, Vector2.ZERO)
@@ -357,7 +357,7 @@ func _draw() -> void:
 	var gap := 24.0
 	var x0 := size.x - 48.0 - (total - 1) * gap
 	for j in total:
-		draw_circle(Vector2(x0 + j * gap, 60.0), r, Style.SUCCESS if j < pairs_done else Style.SURFACE_2)
+		draw_dot(Vector2(x0 + j * gap, 60.0), r, Style.SUCCESS if j < pairs_done else Style.SURFACE_2)
 	# Ошибки памяти крестиками рядом ниже, без предела.
 	var pops: Array[float] = []
 	for sp in _err_pops:
@@ -372,7 +372,7 @@ func _kind_color(kind: int) -> Color:
 func _draw_shape(kind: int, c: Vector2, r: float, color: Color) -> void:
 	match kind:
 		Shape.CIRCLE:
-			draw_circle(c, r, color)
+			draw_dot(c, r, color)
 		Shape.SQUARE:
 			draw_rect(Rect2(c - Vector2(r, r) * 0.9, Vector2(r, r) * 1.8), color)
 		Shape.TRIANGLE:

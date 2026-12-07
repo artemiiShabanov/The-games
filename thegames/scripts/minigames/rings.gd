@@ -326,7 +326,7 @@ func _draw() -> void:
 		_rings.draw(self)
 		_hub.draw(self, Style.INK)
 	else:
-		draw_circle(c, HUB_R * k, Style.INK)
+		draw_dot(c, HUB_R * k, Style.INK)
 	_draw_keyhole(c, k)
 	_draw_marker(k)
 	if Jelly.on():
@@ -350,8 +350,8 @@ func _draw_ring(i: int, k: float) -> void:
 	var col := _ring_color(i)
 	var c := _center()
 	draw_arc(c, r, from, to, 96, col, w, true)
-	draw_circle(c + Vector2.from_angle(from) * r, w / 2.0, col)
-	draw_circle(c + Vector2.from_angle(to) * r, w / 2.0, col)
+	draw_dot(c + Vector2.from_angle(from) * r, w / 2.0, col)
+	draw_dot(c + Vector2.from_angle(to) * r, w / 2.0, col)
 
 
 ## Засов: из сердцевины по каналу до стрелки, пока замок открывается.
@@ -364,14 +364,14 @@ func _draw_bolt(k: float) -> void:
 	var tip := c.lerp(_marker_tip(), f)
 	var col := Style.accent(0)
 	draw_line(c, tip, col, BOLT_W * k)
-	draw_circle(tip, BOLT_W * k / 2.0, col)
+	draw_dot(tip, BOLT_W * k / 2.0, col)
 
 
 ## Замочная скважина на сердцевине: кружок и клин книзу.
 func _draw_keyhole(c: Vector2, k: float) -> void:
 	var hole := Style.BG
 	var top := c + Vector2(0.0, -10.0) * k
-	draw_circle(top, 13.0 * k, hole)
+	draw_dot(top, 13.0 * k, hole)
 	draw_colored_polygon(PackedVector2Array([
 		top + Vector2(-7.0, 4.0) * k, top + Vector2(7.0, 4.0) * k,
 		top + Vector2(12.0, 34.0) * k, top + Vector2(-12.0, 34.0) * k,
@@ -396,4 +396,4 @@ func _draw_dots() -> void:
 		if i == locks and running:
 			r *= 1.3
 		r *= clampf(1.0 + _dots[i].value, 0.5, 1.8)
-		draw_circle(Vector2(x0 + i * DOT_GAP, y), r, col)
+		draw_dot(Vector2(x0 + i * DOT_GAP, y), r, col)

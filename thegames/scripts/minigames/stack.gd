@@ -344,4 +344,4 @@ func _draw_dots() -> void:
 		if i == placed and running:
 			r *= 1.3
 		r *= clampf(1.0 + _dots[i].value, 0.5, 1.8)
-		draw_circle(Vector2(x0 + i * DOT_GAP, y), r, c)
+		draw_dot(Vector2(x0 + i * DOT_GAP, y), r, c)
