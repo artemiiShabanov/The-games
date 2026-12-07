@@ -827,7 +827,7 @@ func _origin() -> Vector2:
 
 func _draw() -> void:
 	var colors: Dictionary = _palette()[0]
-	draw_rect(Rect2(Vector2.ZERO, size), Style.BG)
+	draw_rect(Rect2(Vector2.ZERO, size), Style.PAPER)
 	var px := _px()
 	draw_set_transform(_origin(), 0.0, Vector2(px, px))
 	# Стена светлым тоном, плинтус средним, линия пола.
@@ -1213,7 +1213,7 @@ func _draw_sky(dl: StudioDaylight) -> void:
 	var wins := _windows()
 	if wins.is_empty():
 		return
-	var bg := Style.BG
+	var bg := Style.PAPER
 	var ink := Style.STUDIO_INK
 	var k := strength
 	var top := bg.lerp(dl.top, k)

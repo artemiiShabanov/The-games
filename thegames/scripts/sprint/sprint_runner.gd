@@ -2,7 +2,7 @@ class_name SprintRunner
 extends Control
 ## Раннер спринтов релиза, спека `docs/specs/minigames.md`. Спринты идут цепочкой в одной большой
 ## карточке `CardFrame` поверх студии (решение 2026-11-05): карточка всплывает снизу с первым
-## интро и держится до конца релиза, внутри интро → мини-игра → короткий вдох → следующее интро
+## интро и держится до конца релиза, внутри интро (ждёт нажатия, 2026-12-07) → мини-игра → короткий вдох → следующее интро
 ## сменяются сдвигом справа налево (темп, 2026-11-18: без карточки результата и без паузы на
 ## студию между спринтами). Исход скрыт: мини-игра отдаёт счёт 0..1, баг разыгрывается по кривой
 ## `SprintTuning.bug_chance` от своего сида спринта, игрок встречает его в демке, а штампы видит
@@ -22,6 +22,12 @@ signal menu_requested
 enum Phase { IDLE, INTRO, PLAY, RESULT, STUDIO }
 
 const PLACEHOLDER := preload("res://scenes/minigames/placeholder_minigame.tscn")
+## Полоса этапов в шапке: радиус точки, зазор между этапами, поля подложки и пилюли текущего.
+const TRACK_DOT := 6.0
+const TRACK_GAP := 14.0
+const TRACK_PAD := 16.0
+const TRACK_CHIP_PAD := 14.0
+const TRACK_CHIP_HEIGHT := 30.0
 
 var tuning: SprintTuning
 var plan: SprintPlan
@@ -29,6 +35,9 @@ var t := 0.0
 ## Сложность отдельной мини-игры (`(def) -> float`): хозяин учитывает штат и первую встречу.
 ## Не задана: общая `t`.
 var t_of: Callable
+## Кто из штата помогает с мини-игрой (`(def) -> String`, пусто если никто): хозяин собирает
+## строку вроде «Художник · проще на 30 %». Не задана: помощников не показываем.
+var help_of: Callable
 var first_release := false
 var seed_base := 0
 ## Множитель шанса бага технологии релиза (`SprintTuning.bug_mult`); хозяин ставит до `run()`.
@@ -139,7 +148,7 @@ func _run_sprint(def: MinigameDef) -> void:
 		await _frame.raise_card()
 	else:
 		await _switch_view(intro)
-	await _wait(tuning.intro_seconds)
+	await _wait_press(tuning.intro_min_seconds, tuning.intro_seconds)
 
 	phase = Phase.PLAY
 	var scene: PackedScene = def.scene if def.scene != null else PLACEHOLDER
@@ -205,6 +214,24 @@ func _wait(seconds: float) -> void:
 		left -= get_process_delta_time()
 
 
+## Ждать нажатия любой клавиши или клика, но не раньше `min_seconds`: экран между этапами
+## стоит, пока игрок не готов (2026-12-07). Бот автотеста и `Debug.skip_cards` не жмут: для
+## них это обычная пауза `auto_seconds`.
+func _wait_press(min_seconds: float, auto_seconds: float) -> void:
+	if Debug.skip_cards or AutoTest.bot_active():
+		await _wait(auto_seconds)
+		return
+	_skip = false
+	var held := 0.0
+	while true:
+		await get_tree().process_frame
+		held += get_process_delta_time()
+		if _skip:
+			if held >= min_seconds:
+				return
+			_skip = false
+
+
 ## Поставить содержимое карточки без анимации (первое интро) или убрать его (`null`).
 func _set_view(view: Control) -> void:
 	if _view != null:
@@ -249,14 +276,25 @@ func _fit_view(view: Control) -> void:
 func _make_intro_card(def: MinigameDef) -> Control:
 	var card := _card_base()
 	var column := _center_column(card)
-	column.add_child(AspectIcon.for_def(def))
-	column.add_child(_spacer(40))
+	# Над чем работаем, стоит над глаголом (2026-12-07): кружок с буквой снят, этап показывает
+	# полоса вверху.
+	column.add_child(_label(def.owner_name().to_upper(), Style.FONT_BODY, Style.INK_2))
+	column.add_child(_spacer(16))
 	column.add_child(_label(def.verb, Style.FONT_VERB, Style.INK))
-	if first_release:
-		column.add_child(_spacer(8))
-		column.add_child(_label(def.hint, Style.FONT_H2, Style.INK_2))
-	column.add_child(_spacer(12))
-	column.add_child(_label(def.owner_name().to_upper(), Style.FONT_CAPTION, Style.INK_3))
+	# Правила одной строкой всегда (2026-12-07): экран ждёт нажатия, прочитать есть когда.
+	column.add_child(_spacer(8))
+	column.add_child(_label(def.hint, Style.FONT_H2, Style.INK_2))
+	var help := _help(def)
+	if help != "":
+		column.add_child(_spacer(20))
+		column.add_child(_label(help, Style.FONT_CAPTION, Style.INK_3))
+	column.add_child(_spacer(48))
+	var go := _label(tr("%s или любая клавиша: начать") % GameInput.key(GameInput.A), Style.FONT_BODY, Style.INK)
+	column.add_child(go)
+	if not Debug.skip_cards:
+		var blink := go.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
+		blink.tween_property(go, "modulate:a", 0.35, 0.7)
+		blink.tween_property(go, "modulate:a", 1.0, 0.7)
 	card.add_child(HintPill.bottom_bar(HintPill.for_inputs(def.inputs, def.mouse_hint)))
 	return card
 
@@ -294,23 +332,69 @@ func _spacer(h: int) -> Control:
 	return c
 
 
-## Точки спринтов справа сверху на подложке `surface`: сыгранные серые (исход скрыт, 2026-11-18),
-## тёмная текущий, светлая впереди.
+func _help(def: MinigameDef) -> String:
+	return str(help_of.call(def)) if help_of.is_valid() and def != null else ""
+
+
+## Полоса этапов справа сверху на подложке `surface` (2026-12-07, вместо безымянных точек):
+## сыгранные спринты серыми точками (исход скрыт, 2026-11-18), текущий пилюлей с названием
+## того, над чем работаем (аспект, жанр или технология), следующий подписью «далее …»,
+## остальные светлыми точками. Левее неё неброская пилюля помощников из штата, если они есть.
 func _draw_dots() -> void:
-	if plan == null or phase == Phase.IDLE:
+	if plan == null or phase == Phase.IDLE or index < 0 or index >= plan.size():
 		return
+	var ci := _dots.get_canvas_item()
+	var font := get_theme_default_font()
+	var fs := Style.FONT_CAPTION
 	var n := plan.size()
-	var r := 7.0
-	var gap := 28.0
-	var x0 := size.x - Style.EDGE - (n - 1) * gap - 20.0
-	var y := float(Style.HEADER_Y)
-	var pad := 20.0
-	Style.flat(Style.SURFACE, Style.R_PILL, Color.TRANSPARENT, 0).draw(_dots.get_canvas_item(),
-			Rect2(x0 - pad, y - Style.PILL_HEIGHT / 2.0, (n - 1) * gap + 2 * pad, Style.PILL_HEIGHT))
+	# Ширины: точка, пилюля текущего, подпись следующего.
+	var texts: Array[String] = []
+	var widths: Array[float] = []
 	for i in range(n):
-		var c := Style.SURFACE_2
-		if i < results.size():
-			c = Style.INK_3
-		elif i == index and phase != Phase.IDLE:
-			c = Style.INK
-		_dots.draw_circle(Vector2(x0 + i * gap, y), r, c)
+		var text := ""
+		var w := TRACK_DOT * 2.0
+		if i == index:
+			text = plan.defs[i].owner_name().to_upper()
+			w = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 2.0 * TRACK_CHIP_PAD
+		elif i == index + 1:
+			text = tr("далее %s") % plan.defs[i].owner_name().to_lower()
+			w = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		texts.append(text)
+		widths.append(w)
+	var total := TRACK_GAP * (n - 1)
+	for w in widths:
+		total += w
+	var y := float(Style.HEADER_Y)
+	var right := size.x - Style.EDGE
+	var left := right - total - 2.0 * TRACK_PAD
+	Style.flat(Style.SURFACE, Style.R_PILL, Color.TRANSPARENT, 0).draw(ci,
+			Rect2(left, y - Style.PILL_HEIGHT / 2.0, right - left, Style.PILL_HEIGHT))
+	var x := left + TRACK_PAD
+	for i in range(n):
+		var w := widths[i]
+		if i == index:
+			Style.flat(Style.INK, Style.R_PILL, Color.TRANSPARENT, 0).draw(ci,
+					Rect2(x, y - TRACK_CHIP_HEIGHT / 2.0, w, TRACK_CHIP_HEIGHT))
+			_dots.draw_string(font, Vector2(x + TRACK_CHIP_PAD, y + fs * 0.36), texts[i],
+					HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Style.SURFACE_SOLID)
+		elif i == index + 1:
+			_dots.draw_string(font, Vector2(x, y + fs * 0.36), texts[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fs,
+					Style.INK_2)
+		else:
+			_dots.draw_circle(Vector2(x + TRACK_DOT, y), TRACK_DOT, Style.INK_3 if i < index else Style.SURFACE_2)
+		x += w + TRACK_GAP
+	# Помощники: человечек и строка, тише полосы.
+	var help := _help(plan.defs[index])
+	if help == "":
+		return
+	var hw := font.get_string_size(help, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var icon := 22.0
+	var hright := left - TRACK_GAP
+	var hleft := hright - hw - icon - 2.0 * TRACK_PAD
+	Style.flat(Style.SURFACE, Style.R_PILL, Color.TRANSPARENT, 0).draw(ci,
+			Rect2(hleft, y - Style.PILL_HEIGHT / 2.0, hright - hleft, Style.PILL_HEIGHT))
+	var head := Vector2(hleft + TRACK_PAD + 6.0, y - 5.0)
+	_dots.draw_circle(head, 4.5, Style.SUCCESS)
+	_dots.draw_arc(head + Vector2(0.0, 14.0), 7.0, PI, TAU, 12, Style.SUCCESS, 3.0, true)
+	_dots.draw_string(font, Vector2(hleft + TRACK_PAD + icon, y + fs * 0.36), help, HORIZONTAL_ALIGNMENT_LEFT, -1, fs,
+			Style.INK_2)

@@ -765,7 +765,7 @@ static var _cache := {}
 
 ## Цвета мебели: доли смешения фона с чернилами, `o` чистый фон.
 static func tone_colors(tones: Vector3, strength := 1.0) -> Dictionary:
-	var bg := Style.BG
+	var bg := Style.PAPER
 	var ink := Style.STUDIO_INK
 	return {
 		"#": bg.lerp(ink, tones.x * strength),
@@ -779,7 +779,7 @@ static func tone_colors(tones: Vector3, strength := 1.0) -> Dictionary:
 ## `mix`; глаза и брюки долями чернил. Тень рубашки (руки) на четверть темнее к чернилам.
 static func worker_colors(base: Dictionary, shirt: Color, skin: Color, hair: Color, mix: float,
 		pants: float, eyes: float, strength := 1.0) -> Dictionary:
-	var bg := Style.BG
+	var bg := Style.PAPER
 	var ink := Style.STUDIO_INK
 	var k := mix * strength
 	var c := base.duplicate()
@@ -891,7 +891,7 @@ static func sheet(furniture: Dictionary, looks: Array[Dictionary], scale := 6, r
 		x += img.get_width() + pad
 		row_h = maxi(row_h, img.get_height())
 	var out := Image.create_empty(row_w, y + row_h + pad, false, Image.FORMAT_RGBA8)
-	out.fill(Style.BG)
+	out.fill(Style.PAPER)
 	for i in images.size():
 		out.blend_rect(images[i], Rect2i(Vector2i.ZERO, images[i].get_size()), places[i])
 	out.resize(out.get_width() * scale, out.get_height() * scale, Image.INTERPOLATE_NEAREST)

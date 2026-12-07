@@ -901,3 +901,24 @@ msgstr "Next: critics"
 
 msgid "Дальше: продажи"
 msgstr "Next: sales"
+
+msgid "Стартовый жанр"
+msgstr "Starting genre"
+
+msgid "Стартовая технология"
+msgstr "Starting tech"
+
+msgid "Случай выбирает, с чем студия начнёт"
+msgstr "Chance picks what your studio starts with"
+
+msgid "Остальные жанры и технологии закрыты до улучшений"
+msgstr "Other genres and techs are locked until upgraded"
+
+msgid "закрыто"
+msgstr "locked"
+
+msgid "Разыграть жанр"
+msgstr "Roll genre"
+
+msgid "Разыграть технологию"
+msgstr "Roll tech"

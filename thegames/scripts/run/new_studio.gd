@@ -3,23 +3,36 @@ extends Control
 ## Экран «Новая студия» (#61, плейтест 2026-11-10), спека `docs/specs/run.md`. Та же большая
 ## карточка `CardFrame`, что у конструктора: слева две карусели (`CardColumns`) жанра и
 ## технологии, справа карточка студии на месте сметы. Пара уже разыграна (`RunState.draw_start`);
-## экран её показывает прокруткой: колонки сами крутятся по нескольким кругам карточек и
-## замедляются, жанр встаёт первым, технология позже, на остановке карточка вздрагивает,
-## подпись «Жанр · выпал». Справа логотип (`StudioLogo`) и название студии (`StudioNames`),
-## бюджет и кнопка «Основать студию». Ввод: R другое название и логотип вместе, ␣ основать
-## (во время прокрутки ␣ сразу ставит колонки на место). Сеттинга здесь нет: первая игра
+## экран её показывает прокруткой, которую запускает игрок (2026-12-06): кнопка «Разыграть жанр»
+## крутит колонку жанра по нескольким кругам карточек с замедлением, затем «Разыграть
+## технологию» вторую; на остановке карточка вздрагивает,
+## подпись «Стартовый жанр», а остальные карточки колонки закрываются вуалью с пилюлей «закрыто»
+## (2026-12-06): видно, что на старте открыта только выпавшая пара. Под колонками плашка: пока
+## крутится, «Случай выбирает…», после остановки «Остальные жанры и технологии закрыты…». В
+## карточке студии строки «Жанр» и «Технология» заполняются по мере остановки. Справа логотип (`StudioLogo`) и название студии (`StudioNames`),
+## бюджет и кнопка «Основать студию», закрытая до конца розыгрыша; кнопка розыгрыша слева под
+## колонками, а карточки неразыгранной колонки закрыты обложками «?». Ввод: R другое
+## название и логотип вместе, ␣ или клик жмут кнопку (во время прокрутки ставят колонку на место). Сеттинга здесь нет: первая игра
 ## собирается дальше в обычном конструкторе, где открыты только выпавшие жанр и технология.
 
 signal founded(studio_name: String, logo: StudioLogo)
 
 const KINDS: Array[CatalogEntry.Kind] = [CatalogEntry.Kind.GENRE, CatalogEntry.Kind.TECH]
 const LABELS: Array[String] = ["Жанр", "Технология"]
-const STOPPED: Array[String] = ["Жанр · выпал", "Технология · выпала"]
+const STOPPED: Array[String] = ["Стартовый жанр", "Стартовая технология"]
+## Плашка под колонками: что происходит, пока крутится, и что значит результат.
+const NOTE_SPIN := "Случай выбирает, с чем студия начнёт"
+const NOTE_DONE := "Остальные жанры и технологии закрыты до улучшений"
+const NOTE_BOTTOM := 28.0
+## Кнопка розыгрыша слева, под колонками; плашка стоит над ней.
+const ROLL_BUTTON := Vector2(420, 80)
+const ROLL_GAP := 12.0
 ## Сколько раз карточки каталога повторены в колонке: прокрутка идёт по кругам.
 const LAPS := 4
-## Пауза до прокрутки (карточка выезжает) и время прокрутки колонок, с.
-const SPIN_DELAY := 0.45
-const SPIN_SECONDS: Array[float] = [1.8, 2.5]
+## Время прокрутки колонки, с.
+const SPIN_SECONDS: Array[float] = [1.8, 1.8]
+## Кнопка, пока колонка ждёт своего нажатия.
+const ROLL_NAMES: Array[String] = ["Разыграть жанр", "Разыграть технологию"]
 ## С какой доли прокрутки шаги колонки анимируются.
 const SMOOTH_FROM := 0.55
 ## Ширина двух колонок: карточки того же размера, что у конструктора с тремя.
@@ -42,13 +55,26 @@ var _columns: CardColumns
 var _start: Array[int] = []
 var _target: Array[int] = []
 var _done: Array[bool] = []
-var _time := -SPIN_DELAY
+var _time := 0.0
+## Какая колонка на очереди (0 жанр, 1 технология, 2 обе разыграны) и крутится ли она сейчас.
+var _col := 0
+var _rolling := false
 var _logo_view: StudioLogoView
 var _name_label: Label
 var _button: PanelContainer
 var _button_label: Label
 var _button_lift: JellyLift
 var _founded := false
+var _note: PanelContainer
+var _roll_button: PanelContainer
+var _roll_label: Label
+var _roll_lift: JellyLift
+var _inner := Vector2.ZERO
+## Обложки «?» карточек по колонкам: до розыгрыша колонки её карточек не видно.
+var _covers: Array[Array] = []
+var _left_width := 0.0
+## Строки «Жанр» и «Технология» в карточке студии: значение появляется, когда колонка встала.
+var _pair_values: Array[Label] = []
 
 
 ## Хозяин зовёт до добавления в дерево: выпавшая пара, бюджет, сид.
@@ -76,48 +102,101 @@ func _ready() -> void:
 # --- Прокрутка --------------------------------------------------------------------------------
 
 func _process(delta: float) -> void:
-	if not spinning:
+	if not _rolling:
 		return
+	var col := _col
 	_time += delta
-	for col in KINDS.size():
-		if _done[col]:
-			continue
-		var p := clampf(_time / SPIN_SECONDS[col], 0.0, 1.0)
-		# ease-out: быстро в начале, медленно к остановке.
-		var eased := 1.0 - pow(1.0 - p, 3.0)
-		var k := _start[col] + int(floor(eased * (_target[col] - _start[col])))
-		if k != _columns.index[col]:
-			_columns.index[col] = k
-			# Пока шаги чаще анимации карточек, колонка встаёт сразу: иначе карточки ловятся
-			# на полпути разного размера. На замедлении карточки плывут.
-			_columns.refresh(p > SMOOTH_FROM)
-			ShellSounds.play(&"tick")
-		if p >= 1.0:
-			_stop(col)
-	if _done.all(func(d: bool) -> bool: return d):
-		spinning = false
-		ShellSounds.play(&"done")
-		_refresh_button()
+	var p := clampf(_time / SPIN_SECONDS[col], 0.0, 1.0)
+	# ease-out: быстро в начале, медленно к остановке.
+	var eased := 1.0 - pow(1.0 - p, 3.0)
+	var k := _start[col] + int(floor(eased * (_target[col] - _start[col])))
+	if k != _columns.index[col]:
+		_columns.index[col] = k
+		# Пока шаги чаще анимации карточек, колонка встаёт сразу: иначе карточки ловятся
+		# на полпути разного размера. На замедлении карточки плывут.
+		_columns.refresh(p > SMOOTH_FROM)
+		ShellSounds.play(&"tick")
+	if p >= 1.0:
+		_stop(col)
+
+
+## Разыграть очередную колонку: сначала жанр, потом технологию, каждую своим нажатием.
+func roll() -> void:
+	if _rolling or _col >= KINDS.size() or _founded:
+		return
+	_rolling = true
+	_time = 0.0
+	ShellSounds.play(&"intro")
+	_roll_lift.press()
+	# Колонка открывается: карточки видны, пока крутятся.
+	for cover: Control in _covers[_col]:
+		cover.visible = false
+	_refresh_button()
+	_refresh_note(false)
 
 
 func _stop(col: int) -> void:
 	_done[col] = true
 	_columns.index[col] = _target[col]
 	_columns.set_caption(col, tr(STOPPED[col]))
+	# На старте открыта только выпавшая карточка: остальные в колонке закрываются.
+	for i in _columns.cards[col].size():
+		if i != _target[col]:
+			CardColumns.set_card_lock(_columns.cards[col][i] as Control, &"start")
 	_columns.refresh(true)
 	Jelly.poke(_columns.cards[col][_target[col]] as Control, 3.0)
+	_pair_values[col].text = _pair_title(col)
+	_pair_values[col].add_theme_color_override("font_color", Style.INK)
+	Jelly.poke(_pair_values[col].get_parent().get_parent().get_parent() as Control, 1.0)
 	ShellSounds.play(&"hit")
-
-
-## Поставить колонки на выпавшее сразу (␣ во время прокрутки, бот).
-func finish_spin() -> void:
+	# Очередь следующей колонки или конец розыгрыша.
+	_rolling = false
+	_col = col + 1
+	spinning = _col < KINDS.size()
+	_columns.focus_col = _col if spinning else -1
+	_columns.refresh(true)
 	if not spinning:
-		return
-	for col in KINDS.size():
-		if not _done[col]:
-			_stop(col)
-	spinning = false
+		ShellSounds.play(&"done")
 	_refresh_button()
+	_refresh_note(true)
+
+
+## Название выпавшего жанра или технологии, как на карточке.
+func _pair_title(col: int) -> String:
+	var cat := _catalogs[col]
+	var i := maxi(cat.index_of(int(genre) if col == 0 else int(tech)), 0)
+	return Lang.t(cat.entries[i].title)
+
+
+## Плашка под колонками: пока крутится, что происходит; после остановки, что это значит.
+func _refresh_note(pop: bool) -> void:
+	(_note.get_child(0) as Label).text = tr(NOTE_DONE if not spinning else NOTE_SPIN)
+	_note.add_theme_stylebox_override("panel", _note_box(Style.INK_2 if spinning else Style.INK))
+	_note.reset_size()
+	_place_note()
+	if pop:
+		Jelly.poke(_note, 2.0)
+
+
+## Плашка над кнопкой розыгрыша; когда розыгрыш кончен и кнопки нет, на её месте.
+func _place_note() -> void:
+	var lift := ROLL_BUTTON.y + ROLL_GAP if spinning else 0.0
+	_note.position = Vector2((_left_width - _note.size.x) / 2.0, _inner.y - NOTE_BOTTOM - lift - _note.size.y)
+
+
+func _note_box(color: Color) -> StyleBoxFlat:
+	var sb := Style.flat(color, Style.R_PILL, Color.TRANSPARENT, 0)
+	sb.content_margin_left = 24
+	sb.content_margin_right = 24
+	sb.content_margin_top = 8
+	sb.content_margin_bottom = 8
+	return sb
+
+
+## Поставить обе колонки на выпавшее сразу (бот, пропуск).
+func finish_spin() -> void:
+	while spinning:
+		_stop(_col)
 
 
 # --- Ввод -------------------------------------------------------------------------------------
@@ -133,7 +212,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		MouseUi.consume(viewport)
 		return
 	if MouseUi.is_click(event):
-		if MouseUi.hit(_button, event):
+		if (spinning and MouseUi.hit(_roll_button, event)) or (not spinning and MouseUi.hit(_button, event)):
 			_press()
 			MouseUi.consume(viewport)
 		return
@@ -142,9 +221,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		MouseUi.consume(viewport)
 
 
+## ␣ или клик по кнопке: разыграть очередную колонку, остановить ту, что крутится, основать.
 func _press() -> void:
-	if spinning:
-		finish_spin()
+	if _rolling:
+		_stop(_col)
+	elif spinning:
+		roll()
 	else:
 		found()
 
@@ -192,14 +274,22 @@ func _build() -> void:
 	add_child(card)
 	var inner := CardFrame.inner_size()
 	var left_width := inner.x - Style.ESTIMATE_WIDTH - Style.GAP_CARDS
+	_left_width = left_width
 	var cards: Array[Array] = []
 	for col in KINDS.size():
 		var cat := Catalog.load_kind(KINDS[col])
 		_catalogs.append(cat)
 		var column_cards: Array = []
+		var column_covers: Array = []
 		for lap in LAPS:
 			for e in cat.entries:
-				column_cards.append(Constructor.entry_card(e))
+				var c := Constructor.entry_card(e)
+				CardColumns.inner_of(c).add_child(CardColumns.center_pill("закрыто", &"start"))
+				var cover := _mystery_cover()
+				c.add_child(cover)
+				column_covers.append(cover)
+				column_cards.append(c)
+		_covers.append(column_covers)
 		cards.append(column_cards)
 		var n := cat.entries.size()
 		var value := int(genre) if col == 0 else int(tech)
@@ -210,10 +300,32 @@ func _build() -> void:
 	_columns.build(LABELS, cards, Vector2(COLUMNS_WIDTH, inner.y))
 	_columns.position.x = (left_width - COLUMNS_WIDTH) / 2.0
 	_columns.index = _start.duplicate()
-	_columns.focus_col = -1
+	_columns.focus_col = 0
 	card.content.add_child(_columns)
 	_columns.refresh(false)
 	_build_studio(card.content, Vector2(left_width + Style.GAP_CARDS, 0), Vector2(Style.ESTIMATE_WIDTH, inner.y))
+	# Плашка поверх низа колонок, по центру под ними.
+	_note = HintPill.make("")
+	var note_label := _note.get_child(0) as Label
+	note_label.add_theme_color_override("font_color", Style.SURFACE_SOLID)
+	note_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_inner = inner
+	_note.resized.connect(_place_note)
+	card.content.add_child(_note)
+	# Кнопка розыгрыша там же, где крутится: слева под колонками.
+	_roll_button = PanelContainer.new()
+	_roll_button.custom_minimum_size = ROLL_BUTTON
+	_roll_button.size = ROLL_BUTTON
+	_roll_button.position = Vector2((left_width - ROLL_BUTTON.x) / 2.0, inner.y - NOTE_BOTTOM - ROLL_BUTTON.y)
+	_roll_button.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_roll_label = _label("", Style.FONT_H2, Style.SURFACE_SOLID)
+	_roll_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_roll_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_roll_button.add_child(_roll_label)
+	card.content.add_child(_roll_button)
+	_roll_lift = Jelly.button(_roll_button)
+	_refresh_note(false)
 
 	var hints := HBoxContainer.new()
 	hints.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -223,9 +335,24 @@ func _build() -> void:
 	hints.offset_bottom = -Style.HINTS_BOTTOM
 	hints.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hints.add_child(HintPill.make("R название и логотип"))
-	hints.add_child(HintPill.make(GameInput.hint(GameInput.A, tr("основать студию"))))
+	hints.add_child(HintPill.make(GameInput.hint(GameInput.A, tr("нажать"))))
 	add_child(hints)
 	MouseUi.pass_through(self)
+
+
+## Обложка карточки до розыгрыша: серая с вопросом, что под ней, не видно.
+func _mystery_cover() -> Panel:
+	var cover := Panel.new()
+	cover.add_theme_stylebox_override("panel", Style.flat(Style.SURFACE_2, Style.R_CARD, Color.TRANSPARENT, 0))
+	cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cover.size = Style.CARD_SIZE
+	var q := _label("?", 96, Style.INK_3)
+	q.add_theme_font_override("font", Jelly.fun_font(800))
+	q.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	q.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	cover.add_child(q)
+	return cover
 
 
 ## Карточка студии на месте сметы: логотип, название, бюджет, кнопка.
@@ -266,6 +393,19 @@ func _build_studio(content: Control, at: Vector2, size_: Vector2) -> void:
 	filler.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	filler.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(filler)
+	# С чем студия начинает: значения появляются, когда колонки встают.
+	for col in LABELS.size():
+		var row := HBoxContainer.new()
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		column.add_child(row)
+		var rc := _label(LABELS[col], Style.FONT_BODY, Style.INK_2)
+		rc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(rc)
+		var rv := _label("…", Style.FONT_BODY, Style.INK_3)
+		rv.add_theme_font_override("font", Jelly.fun_font(800))
+		row.add_child(rv)
+		_pair_values.append(rv)
+	column.add_child(_spacer(8))
 	var budget := HBoxContainer.new()
 	budget.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(budget)
@@ -294,14 +434,25 @@ func _refresh_studio(animate: bool) -> void:
 		Jelly.poke(_name_label.get_parent().get_parent() as Control, 1.0)
 
 
-## Кнопка тёмная и в фокусе, когда колонки встали; пока крутятся, серая «Выпадает…».
+## Две кнопки. Слева под колонками розыгрыш: «Разыграть жанр», «Разыграть технологию», пока
+## колонка крутится, серая «Выпадает…» (нажатие ставит колонку на место); после розыгрыша её
+## нет. Справа «Основать студию»: закрыта, пока пара не разыграна.
 func _refresh_button() -> void:
-	var active := not spinning
-	_button_label.text = "Основать студию" if active else "Выпадает…"
-	_button.add_theme_stylebox_override("panel", Style.flat(Style.ACCENT if active else Style.BG, Style.R_CTL, Color.TRANSPARENT, 0))
-	_button_label.add_theme_color_override("font_color", Style.SURFACE_SOLID if active else Style.INK_3)
-	_button_lift.focused = active
-	if active:
+	var can_roll := spinning and not _rolling
+	_roll_button.visible = spinning
+	if spinning:
+		_roll_label.text = "Выпадает…" if _rolling else ROLL_NAMES[_col]
+		_roll_button.add_theme_stylebox_override("panel", Style.flat(Style.ACCENT if can_roll else Style.BG, Style.R_CTL, Color.TRANSPARENT, 0))
+		_roll_label.add_theme_color_override("font_color", Style.SURFACE_SOLID if can_roll else Style.INK_3)
+	_roll_lift.focused = can_roll
+	if can_roll:
+		Jelly.poke(_roll_button)
+	var can_found := not spinning
+	_button_label.text = "Основать студию"
+	_button.add_theme_stylebox_override("panel", Style.flat(Style.ACCENT if can_found else Style.BG, Style.R_CTL, Color.TRANSPARENT, 0))
+	_button_label.add_theme_color_override("font_color", Style.SURFACE_SOLID if can_found else Style.INK_3)
+	_button_lift.focused = can_found
+	if can_found:
 		Jelly.poke(_button)
 
 

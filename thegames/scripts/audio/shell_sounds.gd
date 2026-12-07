@@ -3,7 +3,7 @@ extends Node
 ## оболочки: `intro` карточка интро всплыла, `done` спринт засчитан, `bug` штамп бага упал,
 ## `hit` и `miss` попадание и промах, общие для мини-игр, `switch` сдвиг сцены в карточке,
 ## `tick` тихий щелчок выбора элемента UI (плейтест 2026-11-07: `switch` для этого слишком
-## резкий).
+## резкий), `dive` гул погружения на входе в разработку релиза (2026-12-07).
 ## Заглушка до настоящих звуков интерфейса в M6: `ShellSounds.play(&"hit")`.
 
 const DONE_SECOND_DELAY := 0.09
@@ -22,6 +22,8 @@ func _ready() -> void:
 	# Мягкий шух, а не стук: стук путался с промахом (плейтест 2026-11-14, #131).
 	_add(&"switch", Sfx.swish())
 	_add(&"tick", Sfx.blip(1320.0, 0.025, 0.06, 60.0))
+	# Гул входа в разработку релиза длиной в переход (`Style.FOCUS_DIVE_SECONDS`).
+	_add(&"dive", Sfx.rumble(Style.FOCUS_DIVE_SECONDS))
 	_done_second = Sfx.player(Sfx.blip(990.0, 0.22, 0.3, 9.0))
 	add_child(_done_second)
 	_bug_second = Sfx.player(Sfx.blip(110.0, 0.4, 0.35, 5.0))

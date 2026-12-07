@@ -13,13 +13,15 @@ const LAYER := 90
 const MAX_BODIES := 24
 ## Наибольший сдвиг края элемента от вздрога масштабом, пикселей.
 const POKE_PX := 6.0
+## Запас вокруг окна, в котором элементы под ним кадр не искажают, пикселей.
+const VETO_GROW := 3.0
 const SHADER := """
 shader_type canvas_item;
 render_mode unshaded;
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear;
 uniform vec2 canvas_size = vec2(1920.0, 1080.0);
 uniform int count = 0;
-uniform vec4 bodies[96];
+uniform vec4 bodies[120];
 
 float rr_sdf(vec2 u, vec2 h, float r) {
 	vec2 q = abs(u) - h + vec2(r);
@@ -56,10 +58,11 @@ void fragment() {
 	vec2 base = p;
 	float best = 0.0;
 	for (int i = 0; i < count; i++) {
-		vec4 A = bodies[i * 4];
-		vec4 B = bodies[i * 4 + 1];
-		vec4 C = bodies[i * 4 + 2];
-		vec4 D = bodies[i * 4 + 3];
+		vec4 A = bodies[i * 5];
+		vec4 B = bodies[i * 5 + 1];
+		vec4 C = bodies[i * 5 + 2];
+		vec4 D = bodies[i * 5 + 3];
+		vec4 W = bodies[i * 5 + 4];
 		float depth = floor(D.z * 0.5);
 		if (depth != level) {
 			level = depth;
@@ -76,6 +79,15 @@ void fragment() {
 		// элемент выходит за край). Иначе кадр как есть. Плавного поля за краем нет: при сжатии
 		// оно выворачивало полосу за краем зеркалом.
 		vec2 mapped = warp(base, A, B, C, D);
+		// Окно поверх элемента (W, центр и полуразмер): точки кадра под окном элемент не
+		// трогает и из-под окна цвет не берёт, иначе его вмятина кривила само окно.
+		if (W.z > 0.0) {
+			vec2 e0 = abs(p - W.xy) - W.zw;
+			vec2 e1 = abs(mapped - W.xy) - W.zw;
+			if (max(e0.x, e0.y) < 0.0 || max(e1.x, e1.y) < 0.0) {
+				continue;
+			}
+		}
 		float d0 = rr_sdf(base - A.xy, A.zw, C.z);
 		float d1 = rr_sdf(mapped - A.xy, A.zw, C.z);
 		// Сглаженная кромка (до полутора пикселей снаружи) считается элементом, иначе при
@@ -129,6 +141,8 @@ class Body:
 	var lens_at := Vector2.ZERO
 	## Наклон к курсору: цель отставания; изгибает только движение сверх него.
 	var lean := Vector2.ZERO
+	## Прямоугольник окон, нарисованных поверх элемента: в нём элемент кадр не искажает.
+	var veto := Rect2()
 
 	func control() -> Control:
 		return ref.get_ref() as Control
@@ -282,7 +296,10 @@ func _process(delta: float) -> void:
 			continue
 		_track(b, c, delta, tu, mouse)
 		if b.energy() > 0.15 and _inside_clip(b):
-			active.append(b)
+			b.veto = _veto_of(c)
+			# Целиком под окном: искажать нечего.
+			if not b.veto.encloses(Rect2(b.center - b.half, b.half * 2.0).grow(VETO_GROW)):
+				active.append(b)
 	active.sort_custom(func(a: Body, b: Body) -> bool: return a.depth < b.depth)
 	if active.size() > MAX_BODIES:
 		active.resize(MAX_BODIES)
@@ -356,7 +373,7 @@ func _upload(active: Array[Body], tu: JellyTuning) -> void:
 	if active.is_empty():
 		return
 	var data := PackedVector4Array()
-	data.resize(MAX_BODIES * 4)
+	data.resize(MAX_BODIES * 5)
 	for i in active.size():
 		var b := active[i]
 		# Вздрог масштабом не дальше `POKE_PX` у края: на широкой строке те же проценты сдвигали
@@ -378,15 +395,71 @@ func _upload(active: Array[Body], tu: JellyTuning) -> void:
 		var dyn := b.lag - b.lean
 		var bend := Vector2(dyn.x, 0.0) if absf(dyn.x) > absf(dyn.y) else Vector2(0.0, dyn.y)
 		bend *= tu.ui_bend
-		data[i * 4] = Vector4(b.center.x, b.center.y + b.extra / 2.0, b.half.x, b.half.y + b.extra / 2.0)
-		data[i * 4 + 1] = Vector4(inv.x.x, inv.y.x, inv.x.y, inv.y.y)
+		data[i * 5] = Vector4(b.center.x, b.center.y + b.extra / 2.0, b.half.x, b.half.y + b.extra / 2.0)
+		data[i * 5 + 1] = Vector4(inv.x.x, inv.y.x, inv.x.y, inv.y.y)
 		# Линза с минусом: курсор не приближает, а вминает элемент.
-		data[i * 4 + 2] = Vector4(bend.x, bend.y, minf(b.radius + b.expand, minf(b.half.x, b.half.y)), -b.lens)
+		data[i * 5 + 2] = Vector4(bend.x, bend.y, minf(b.radius + b.expand, minf(b.half.x, b.half.y)), -b.lens)
 		# z: глубина вдвое плюс признак рамки фокуса (шейдер группирует соседей по глубине).
-		data[i * 4 + 3] = Vector4(b.lens_at.x, b.lens_at.y, b.depth * 2.0 + (1.0 if b.ring else 0.0), b.margin)
+		data[i * 5 + 3] = Vector4(b.lens_at.x, b.lens_at.y, b.depth * 2.0 + (1.0 if b.ring else 0.0), b.margin)
+		var vc := b.veto.get_center()
+		var vh := b.veto.size / 2.0
+		data[i * 5 + 4] = Vector4(vc.x, vc.y, vh.x, vh.y) if b.veto.has_area() else Vector4(0.0, 0.0, -1.0, -1.0)
 	_material.set_shader_parameter("bodies", data)
 	_material.set_shader_parameter("count", active.size())
 	_material.set_shader_parameter("canvas_size", get_viewport().get_visible_rect().size)
+
+
+## Общий прямоугольник окон (`_covers`), нарисованных поверх `c`: чужих, не вложенных в него
+## и идущих позже по порядку отрисовки. С запасом на сглаженный край и бортик окна снизу.
+func _veto_of(c: Control) -> Rect2:
+	var out := Rect2()
+	for w in _covers:
+		var cover := w.get_ref() as Control
+		if cover == null or cover == c or not cover.is_inside_tree() or not cover.is_visible_in_tree():
+			continue
+		if c.is_ancestor_of(cover) or not _drawn_after(cover, c):
+			continue
+		var xf := cover.get_global_transform_with_canvas()
+		var rect := (xf * Rect2(Vector2.ZERO, cover.size)).grow(VETO_GROW)
+		for child in cover.get_children():
+			var l := child as JellyLift
+			if l != null and l.visible:
+				rect.size.y += l.spring.value * xf.get_scale().y
+		out = rect if not out.has_area() else out.merge(rect)
+	return out
+
+
+## Рисуется ли `a` поверх `b`: слой холста выше, а в одном слое позже в дереве (потомок позже
+## предка). `z_index` не учитывается: окна им не пользуются.
+static func _drawn_after(a: Node, b: Node) -> bool:
+	var la := _layer_of(a)
+	var lb := _layer_of(b)
+	if la != lb:
+		return la > lb
+	var pa := _chain(a)
+	var pb := _chain(b)
+	for i in mini(pa.size(), pb.size()):
+		if pa[i] != pb[i]:
+			return pa[i].get_index(true) > pb[i].get_index(true)
+	return pa.size() > pb.size()
+
+
+static func _layer_of(n: Node) -> int:
+	while n != null:
+		if n is CanvasLayer:
+			return (n as CanvasLayer).layer
+		n = n.get_parent()
+	return 0
+
+
+## Предки узла от корня дерева до него самого.
+static func _chain(n: Node) -> Array[Node]:
+	var out: Array[Node] = []
+	while n != null:
+		out.append(n)
+		n = n.get_parent()
+	out.reverse()
+	return out
 
 
 func _inside_clip(b: Body) -> bool:

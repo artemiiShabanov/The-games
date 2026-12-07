@@ -6,15 +6,37 @@ extends RefCounted
 
 # --- Палитра --------------------------------------------------------------------------------
 
-const BG := Color("#F4F1EC")
+## База оболочки в двух видах (2026-12-07): светлая везде, тёмная на время разработки релиза
+## (спринты, проверка игры, багфикс), чтобы эта часть игры читалась как отдельный режим.
+## Переключает `set_dark`; токены ниже это текущие значения, экраны берут их при сборке, а
+## то, что рисуется каждый кадр (мини-игры), подхватывает сразу. Порядок в массивах: `bg`,
+## `surface`, `surface-2`, `ink`, `ink-2`, `ink-3`.
+const LIGHT_BASE: Array[Color] = [Color("#F4F1EC"), Color("#FFFFFF"), Color("#ECE8E1"), Color("#1C1B19"),
+		Color("#6F6A62"), Color("#A8A39A")]
+const DARK_BASE: Array[Color] = [Color("#151412"), Color("#23211E"), Color("#34312C"), Color("#F4F1EC"),
+		Color("#ADA79D"), Color("#716C63")]
+## Светлый фон оболочки вне зависимости от режима: пиксельная студия и дебаг-меню.
+const PAPER := Color("#F4F1EC")
 const STUDIO_INK := Color("#1E2A4A")
+static var dark := false
+static var BG := Color("#F4F1EC")
 ## Плотная (плейтест 2026-11-11): все панели непрозрачные, студия сквозь них не просвечивает.
-const SURFACE := Color(1, 1, 1, 1.0)
-const SURFACE_SOLID := Color("#FFFFFF")
-const SURFACE_2 := Color("#ECE8E1")
-const INK := Color("#1C1B19")
-const INK_2 := Color("#6F6A62")
-const INK_3 := Color("#A8A39A")
+static var SURFACE := Color("#FFFFFF")
+static var SURFACE_SOLID := Color("#FFFFFF")
+static var SURFACE_2 := Color("#ECE8E1")
+static var INK := Color("#1C1B19")
+static var INK_2 := Color("#6F6A62")
+static var INK_3 := Color("#A8A39A")
+## Смысловые цвета и акценты палитры как есть, до подстройки под тёмный режим: `focus`,
+## `money`, `success`, `danger`, `accent`, `bug`.
+static var _raw: Array[Color] = [Color("#006EB8"), Color("#1A7444"), Color("#00B49B"), Color("#7E1E2A"),
+		Color("#CB2F43"), Color("#C16B27")]
+static var _raw_accents: Array[Color] = [Color("#CB2F43"), Color("#1C4286"), Color("#A6A159"), Color("#E2B540"),
+		Color("#78CDD0")]
+## На тёмном цвет не темнее этой яркости (HSV) и чуть менее насыщен: тёмно-синий и бордовый
+## палитры на тёмной карточке не читались бы.
+const DARK_MIN_VALUE := 0.85
+const DARK_SATURATION := 0.82
 ## Смысловые цвета и акценты мини-игр приходят из палитры, которую игрок выбирает в настройках
 ## (`UiPalette`, `resources/palettes/`, 2026-11-17); база выше общая для всех палитр. Значения
 ## здесь это палитра по умолчанию «Бумага» до `use_palette`.
@@ -41,7 +63,52 @@ static var palette: UiPalette
 
 ## Светлая подложка того же тона для пилюли с текстом этого цвета.
 static func tint(c: Color) -> Color:
-	return c.lerp(Color.WHITE, 0.88)
+	return c.lerp(SURFACE_SOLID, 0.8 if dark else 0.88)
+
+
+## Тёмный режим оболочки на время разработки релиза. Тема окна перестраивается сразу; уже
+## собранные экраны остаются как были, поэтому переключать на границе экранов.
+static func set_dark(on: bool) -> void:
+	if dark == on:
+		return
+	dark = on
+	_apply()
+	# Автолоад по имени узла, не по глобальному имени: в скриптах без автолоадов его нет.
+	var tree := Engine.get_main_loop() as SceneTree
+	var theme_node := tree.root.get_node_or_null(^"UiTheme") if tree != null else null
+	if theme_node != null and theme_node.is_node_ready():
+		theme_node.call(&"apply")
+
+
+## Цвет палитры под текущий режим: на тёмном подтянут до `DARK_MIN_VALUE`.
+static func _lit(c: Color) -> Color:
+	if not dark or c.v >= DARK_MIN_VALUE:
+		return c
+	return Color.from_hsv(c.h, c.s * DARK_SATURATION, DARK_MIN_VALUE, c.a)
+
+
+## Раскладывает базу режима и цвета палитры по токенам.
+static func _apply() -> void:
+	var base := DARK_BASE if dark else LIGHT_BASE
+	BG = base[0]
+	SURFACE = base[1]
+	SURFACE_SOLID = base[1]
+	SURFACE_2 = base[2]
+	INK = base[3]
+	INK_2 = base[4]
+	INK_3 = base[5]
+	FOCUS = _lit(_raw[0])
+	MONEY = _lit(_raw[1])
+	SUCCESS = _lit(_raw[2])
+	DANGER = _lit(_raw[3])
+	ACCENT = _lit(_raw[4])
+	BUG = _lit(_raw[5])
+	TINT_PLUS = tint(MONEY)
+	TINT_MINUS = tint(DANGER)
+	TINT_LOCK = tint(FOCUS)
+	TINT_ACCENT = tint(ACCENT)
+	for i in mini(accents.size(), _raw_accents.size()):
+		accents[i] = _lit(_raw_accents[i])
 
 
 static func load_palette(id: StringName) -> UiPalette:
@@ -58,18 +125,11 @@ static func use_palette(id: StringName) -> void:
 	if p == null:
 		return
 	palette = p
-	FOCUS = p.focus
-	MONEY = p.money
-	SUCCESS = p.success
-	DANGER = p.danger
-	ACCENT = p.accent
-	BUG = p.bug
-	TINT_PLUS = tint(MONEY)
-	TINT_MINUS = tint(DANGER)
-	TINT_LOCK = tint(FOCUS)
-	TINT_ACCENT = tint(ACCENT)
+	_raw.assign([p.focus, p.money, p.success, p.danger, p.accent, p.bug])
 	if p.accents.size() > 0:
+		_raw_accents.assign(Array(p.accents))
 		accents.assign(Array(p.accents))
+	_apply()
 
 
 ## Имя акцента словом в среднем роде («синее») для правил «Реши».
@@ -82,6 +142,17 @@ static func accent_name(i: int) -> String:
 ## Притенение студии фоном под карточкой, экраном или окном (плейтест 2026-11-11).
 const STUDIO_DIM := Color(0.11, 0.1, 0.09, 0.2)
 const STUDIO_DIM_SECONDS := 0.3
+## Тень над студией на время разработки релиза и время, за которое она стягивается к центру.
+const FOCUS_SHADE := Color(0.05, 0.047, 0.043, 0.8)
+const FOCUS_SECONDS := 0.7
+## Вход в разработку после конструктора (2026-12-07): долгое погружение с гулом и дрожью.
+## Доли его длины: к `FOCUS_DIVE_CLOSE` тень закрыта, на `FOCUS_DIVE_HIT` удар гула и конец
+## дрожи; дрожь экрана до `FOCUS_DIVE_SHAKE_PX` пикселей, название игры кеглем `FOCUS_DIVE_FONT`.
+const FOCUS_DIVE_SECONDS := 2.6
+const FOCUS_DIVE_CLOSE := 0.6
+const FOCUS_DIVE_HIT := 0.82
+const FOCUS_DIVE_SHAKE_PX := 7.0
+const FOCUS_DIVE_FONT := 96
 
 ## Виды прокачки (плейтест 2026-11-11, #79): технология, жанр, возможность по `UpgradeDef.Kind`.
 ## Цвет вида: полоса сверху карточки и текст пилюли; подложка пилюли светлая того же тона.

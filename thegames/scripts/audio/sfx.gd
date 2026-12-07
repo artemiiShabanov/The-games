@@ -635,6 +635,32 @@ static func splat(hard := 0.0, volume := 0.5) -> AudioStreamWAV:
 
 
 ## Отсчёты -1..1 в моно 16 бит.
+## Гул погружения (вход в разработку релиза, 2026-12-07): низкий тон с дрожью и шумом
+## нарастает почти всю длину и обрывается глухим ударом.
+static func rumble(seconds := 2.6, volume := 0.5) -> AudioStreamWAV:
+	var n := int(seconds * MIX_RATE)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var last := 0.0
+	var phase := 0.0
+	var hit := seconds * Style.FOCUS_DIVE_HIT
+	for i in n:
+		var tm := float(i) / MIX_RATE
+		var k := tm / seconds
+		var swell := pow(tm / hit, 1.8) if tm < hit else exp(-8.0 * (tm - hit))
+		phase += TAU * lerpf(52.0, 78.0, k) / MIX_RATE
+		last = lerpf(last, rng.randf_range(-1.0, 1.0), 0.02)
+		# Дрожь ускоряется к удару.
+		var wobble := 0.6 + 0.4 * sin(TAU * lerpf(7.0, 16.0, k) * tm)
+		var v := (sin(phase) * 0.6 + sin(phase * 2.0) * 0.25 + sin(phase * 3.0) * 0.1 + last * 1.6) * swell * wobble
+		if tm >= hit:
+			v += sin(TAU * 60.0 * (tm - hit)) * exp(-9.0 * (tm - hit)) * 0.9
+		out[i] = v * volume
+	return _wav(out)
+
+
 static func _wav(samples: PackedFloat32Array) -> AudioStreamWAV:
 	var data := PackedByteArray()
 	data.resize(samples.size() * 2)

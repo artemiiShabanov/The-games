@@ -30,7 +30,6 @@ const GRACE := 3
 ## Заливки карточек: закрытая (рубашка) тёплый серый темнее `surface-2`, открытая `surface-2`,
 ## собранная `surface-2` с оттенком успеха. Все читаются на белой карточке спринта.
 const HIDDEN_COLOR := Color("#DFDAD1")
-const OPEN_COLOR := Style.SURFACE_2
 const MATCHED_COLOR := Color("#C9DFCF")
 ## Брызги пары: капель с карточки (до масштаба тюнинга), скорость, жизнь, приглушение к серому.
 const POP_COUNT := 7
@@ -332,9 +331,9 @@ func _draw() -> void:
 		# Переворот: карточка сжимается по ширине к середине и обратно.
 		var k := flip[i] / FLIP_SECONDS
 		var w := absf(1.0 - 2.0 * k) if k > 0.0 else 1.0
-		var bg := OPEN_COLOR if shown else HIDDEN_COLOR
+		var bg := Style.SURFACE_2 if shown else _hidden_color()
 		if matched[i]:
-			bg = MATCHED_COLOR
+			bg = _matched_color()
 		var center := _card_center(i)
 		var lift := _lift[i].value
 		if CARD * w >= 2.0:
@@ -501,7 +500,7 @@ func _process(delta: float) -> void:
 				for i in _match_wait:
 					_cards[i].poke(280.0)
 					# Мягкие брызги цвета фигуры, приглушённые к серому карточки.
-					var col := _kind_color(kinds[i]).lerp(OPEN_COLOR, POP_MUTE)
+					var col := _kind_color(kinds[i]).lerp(Style.SURFACE_2, POP_MUTE)
 					_fx.pop(_card_center(i) + Vector2(0.0, -CARD * 0.25), col, POP_COUNT, POP_SPEED, POP_LIFE)
 			_match_wait.clear()
 	# Непарные трясутся вбок в разные стороны, как только вторая открылась.
@@ -542,3 +541,12 @@ func _step_lift(i: int, focused: bool, delta: float, tu: JellyTuning, moving: bo
 	if target <= 0.0 and spring.value < 0.2:
 		spring.value = 0.0
 		spring.velocity = 0.0
+
+
+## Рубашка и собранная пара на тёмной карточке (разработка релиза): от `surface-2` того режима.
+static func _hidden_color() -> Color:
+	return Style.SURFACE_2.lerp(Style.INK, 0.1) if Style.dark else HIDDEN_COLOR
+
+
+static func _matched_color() -> Color:
+	return Style.SURFACE_2.lerp(Style.SUCCESS, 0.25) if Style.dark else MATCHED_COLOR

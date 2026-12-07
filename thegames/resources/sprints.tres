@@ -56,6 +56,7 @@ graphics = 2
 [resource]
 script = ExtResource("2_me6wq")
 intro_seconds = 1.5
+intro_min_seconds = 0.6
 result_seconds = 0.4
 studio_seconds = 1.0
 clean_score = 0.95

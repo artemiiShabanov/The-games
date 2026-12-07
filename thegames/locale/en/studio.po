@@ -729,3 +729,15 @@ msgstr "not enough for a game: need %s more"
 
 msgid "куплено"
 msgstr "bought"
+
+msgid "далее %s"
+msgstr "next: %s"
+
+msgid "%s · проще на %d %%"
+msgstr "%s · %d%% easier"
+
+msgid "%s ×%d · проще на %d %%"
+msgstr "%s ×%d · %d%% easier"
+
+msgid "%s или любая клавиша: начать"
+msgstr "%s or any key to start"

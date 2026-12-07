@@ -32,6 +32,23 @@ const MENU_PATH := "res://scenes/main_menu.tscn"
 ## Сдвиг сида мини-игр при продолжении посреди спринтов: «с новым сидом».
 const RESUME_SEED_STEP := 7919
 const CARD_SECONDS := 1.2
+## Этапы разработки релиза (2026-12-07): оболочка тёмная, студия за карточкой уходит в тень.
+const FOCUS_STAGES: Array[Stage] = [Stage.SPRINTS, Stage.PLAYTEST, Stage.BUGFIX, Stage.FIXING]
+## Тень фокуса: тёмный слой над студией стягивается с краёв к центру кругом, на выходе
+## расходится обратно. `open` 1 слой открыт (тени нет), 0 закрыт.
+const FOCUS_SHADER := """
+shader_type canvas_item;
+render_mode unshaded;
+uniform float open = 1.0;
+uniform vec4 shade : source_color = vec4(0.0, 0.0, 0.0, 0.8);
+uniform float aspect = 1.7778;
+
+void fragment() {
+	float r = length((UV - vec2(0.5)) * vec2(aspect, 1.0));
+	float edge = open * 1.25;
+	COLOR = vec4(shade.rgb, shade.a * smoothstep(edge - 0.18, edge, r));
+}
+"""
 
 ## Слот забега (1..3) и сохранение, с которого продолжить; ставит главное меню. Слот 0: без
 ## сохранений (автотест без `--slot`, дебаг).
@@ -39,7 +56,10 @@ static var slot := 0
 static var pending: RunSave
 
 var run: RunState
-var stage := Stage.START
+var stage := Stage.START:
+	set(v):
+		stage = v
+		_sync_focus()
 var record: GameRecord
 var base: BaseOption
 ## Конструктор открыт после экрана основы: Esc в нём возвращает к основе, а не на главный.
@@ -84,6 +104,15 @@ var _pause: PauseMenu
 ## Притенение студии под карточками и экранами (плейтест 2026-11-11): на главном экране без
 ## окон его нет, на всём остальном поверх студии есть.
 var _dim: ColorRect
+## Тень фокуса на время разработки и её материал; выключатель в дебаг-меню.
+var _focus: ColorRect
+var _focus_material: ShaderMaterial
+var _focus_tween: Tween
+var _dark_dev := true
+var _focus_on := false
+## Следующее включение тени долгое, с погружением (вход в разработку из конструктора).
+var _dive_next := false
+var _dive_box: Control
 var _dim_on := false
 var _hub_overlay := false
 ## После релиза (#133): предложение прокачки не в фазе студии, а посылкой на главном экране
@@ -166,6 +195,21 @@ func _ready() -> void:
 	_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_dim)
+	_focus = ColorRect.new()
+	_focus.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_focus.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var focus_shader := Shader.new()
+	focus_shader.code = FOCUS_SHADER
+	_focus_material = ShaderMaterial.new()
+	_focus_material.shader = focus_shader
+	_focus_material.set_shader_parameter("open", 1.0)
+	_focus_material.set_shader_parameter("shade", Style.FOCUS_SHADE)
+	_focus.material = _focus_material
+	_focus.visible = false
+	add_child(_focus)
+	Debug.add_toggle(SECTION, "Тёмная разработка релиза", func() -> bool: return _dark_dev,  # i18n: skip
+			_set_dark_dev, true)
+	_sync_focus()
 	_sync_studio()
 
 	Debug.add_number(SECTION, "Деньги", func() -> int: return run.wallet.cash,
@@ -438,11 +482,69 @@ func _on_configured(config: GameConfig) -> void:
 
 
 func _begin_development(config: GameConfig) -> void:
+	_dive_next = not Debug.skip_cards
 	stage = Stage.SPRINTS
+	_dive_next = false
 	_dev_discount = run.discount_for(base)
 	record = run.start_development(config)
 	_expected_cash -= config.total_cost()
-	_start_runner(0)
+	await _dive()
+	if stage == Stage.SPRINTS and _runner == null:
+		_start_runner(0)
+
+
+## Погружение в разработку (2026-12-07): пока тень стягивается над студией, гудит низкий гул,
+## экран мелко дрожит всё сильнее, из темноты проступает название игры; на ударе гула дрожь
+## обрывается, и всплывает карточка первого спринта.
+func _dive() -> void:
+	if Debug.skip_cards:
+		return
+	var seconds := Style.FOCUS_DIVE_SECONDS
+	ShellSounds.play(&"dive")
+	_dive_box = Control.new()
+	_dive_box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_dive_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dive_box.modulate.a = 0.0
+	add_child(_dive_box)
+	var column := VBoxContainer.new()
+	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_theme_constant_override("separation", 12)
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dive_box.add_child(column)
+	for row: Array in [[tr("Разработка").to_upper(), Style.FONT_BODY, Style.INK_3], [record.title, Style.FOCUS_DIVE_FONT, Style.INK]]:
+		var l := Label.new()
+		l.text = row[0]
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.add_theme_font_size_override("font_size", int(row[1]))
+		l.add_theme_color_override("font_color", row[2] as Color)
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		column.add_child(l)
+	# Название проступает, когда тень почти сомкнулась, и гаснет перед карточкой спринта.
+	var hit := seconds * Style.FOCUS_DIVE_HIT
+	var tw := create_tween()
+	tw.tween_interval(seconds * Style.FOCUS_DIVE_CLOSE * 0.8)
+	tw.tween_property(_dive_box, "modulate:a", 1.0, seconds * 0.2)
+	tw.tween_interval(seconds * (0.72 - Style.FOCUS_DIVE_CLOSE * 0.8))
+	tw.tween_property(_dive_box, "modulate:a", 0.0, seconds * 0.08)
+	var shake := create_tween()
+	shake.tween_method(_dive_shake, 0.0, 1.0, hit)
+	shake.tween_callback(_dive_shake.bind(0.0))
+	await get_tree().create_timer(seconds).timeout
+	if _dive_box != null:
+		_dive_box.queue_free()
+		_dive_box = null
+
+
+## Дрожь погружения: студия и название прыгают на случайный сдвиг, растущий с `k`.
+func _dive_shake(k: float) -> void:
+	var a := Style.FOCUS_DIVE_SHAKE_PX * pow(k, 1.5)
+	var d := Vector2(randf_range(-a, a), randf_range(-a, a)) if Jelly.on() else Vector2.ZERO
+	if _bg != null:
+		_bg.position = d
+	if _dive_box != null:
+		_dive_box.position = -d * 0.6
 
 
 ## Спринты релиза с `from` (продолжение из слота): сыгранные уже в записи, сид сдвинут.
@@ -454,6 +556,7 @@ func _start_runner(from: int) -> void:
 	_runner.own_background = false
 	_runner.tuning = run.sprint_tuning
 	_runner.t_of = _t_for
+	_runner.help_of = _help_for
 	_runner.bug_mult = run.sprint_tuning.bug_mult(record.tech)
 	_runner.stats_context = {"context": "release", "release": run.release, "genre": record.genre,
 			"tech": record.tech, "setting": record.setting}
@@ -470,6 +573,22 @@ func _t_for(def: MinigameDef) -> float:
 	if _profile != null and not _profile.seen_minigames.has(def.id):
 		return 0.0
 	return run.t_for(def)
+
+
+## Кто из штата помогает с мини-игрой: специалист её аспекта, строкой для шапки спринта.
+func _help_for(def: MinigameDef) -> String:
+	if def == null or def.kind != MinigameDef.Kind.ASPECT:
+		return ""
+	var role := Staff.ASPECTS.find(int(def.aspect))
+	if role < 0:
+		return ""
+	var count := Staff.count(run.studio.staff, role as Staff.Role)
+	if count == 0:
+		return ""
+	var pct := roundi(run.studio.ease(def.aspect) * 100.0)
+	if count == 1:
+		return tr("%s · проще на %d %%") % [Staff.title(role as Staff.Role), pct]
+	return tr("%s ×%d · проще на %d %%") % [Staff.title(role as Staff.Role), count, pct]
 
 
 func _seen(def: MinigameDef) -> void:
@@ -609,6 +728,7 @@ func _on_bugfix_accepted() -> void:
 	_runner.own_background = false
 	_runner.tuning = run.sprint_tuning
 	_runner.t_of = _t_for
+	_runner.help_of = _help_for
 	_runner.bug_mult = run.sprint_tuning.bug_mult(record.tech)
 	_runner.stats_context = {"context": "bugfix", "release": run.release, "genre": record.genre,
 			"tech": record.tech, "setting": record.setting}
@@ -933,7 +1053,10 @@ func _process(delta: float) -> void:
 		Stage.START:
 			# Бот досматривает прокрутку, как игрок: так её видно на скриншотах автотеста.
 			var ns := _screen as NewStudio
-			if ns != null and not ns.spinning:
+			if ns != null and ns.spinning:
+				# Розыгрыш запускает игрок: бот жмёт «Разыграть» за каждую колонку.
+				ns.roll()
+			elif ns != null:
 				_bot_timer = -INF
 				ns.found()
 		Stage.CONSTRUCTOR:
@@ -1141,6 +1264,46 @@ func _skip_stage() -> void:
 
 
 # --- Экраны и карточки ------------------------------------------------------------------------
+
+## Тёмный режим и тень фокуса по этапу: включаются с началом разработки, гаснут после
+## багфикса или отказа от него. Зовёт сеттер `stage`: токены меняются до сборки нового экрана.
+func _sync_focus() -> void:
+	var on := _dark_dev and stage in FOCUS_STAGES
+	Style.set_dark(on)
+	if _focus == null or on == _focus_on:
+		return
+	_focus_on = on
+	if _focus_tween != null:
+		_focus_tween.kill()
+	var from := float(_focus_material.get_shader_parameter("open"))
+	var to := 0.0 if on else 1.0
+	_focus.visible = true
+	_focus_material.set_shader_parameter("aspect", size.x / maxf(size.y, 1.0))
+	if Debug.skip_cards:
+		_set_focus_open(to)
+		return
+	if on and _dive_next:
+		_focus_tween = create_tween().set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
+		_focus_tween.tween_method(_set_focus_open, from, to, Style.FOCUS_DIVE_SECONDS * Style.FOCUS_DIVE_CLOSE)
+		return
+	_focus_tween = create_tween().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	_focus_tween.tween_method(_set_focus_open, from, to, Style.FOCUS_SECONDS)
+
+
+func _set_dark_dev(v: bool) -> void:
+	_dark_dev = v
+	_sync_focus()
+
+
+func _set_focus_open(v: float) -> void:
+	_focus_material.set_shader_parameter("open", v)
+	_focus.visible = v < 0.999
+
+
+func _exit_tree() -> void:
+	# Меню и следующий забег начинаются светлыми.
+	Style.set_dark(false)
+
 
 func _update_dim() -> void:
 	var want := not stage in [Stage.HUB, Stage.FEED] or _hub_overlay
