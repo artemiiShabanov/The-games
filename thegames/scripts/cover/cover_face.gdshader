@@ -40,16 +40,18 @@ void fragment() {
 	if (fx == 1) {
 		col = mix(a, b, smoothstep(0.05, 0.95, uv.y));
 	} else if (fx == 2) {
-		float s = fract((sq.x + sq.y) * 7.0);
-		col = mix(a, b, smoothstep(0.48, 0.52, s));
+		// Тонкие косые линии, а не равные полосы (2026-12-07).
+		float s = fract((sq.x + sq.y) * 11.0);
+		col = mix(a, b, smoothstep(0.78, 0.8, s) * (1.0 - smoothstep(0.98, 1.0, s)));
 	} else if (fx == 3) {
-		vec2 cell = fract(sq * 16.0) - 0.5;
-		float r = mix(0.1, 0.46, uv.y);
+		// Ровная сетка мелких точек; к низу они едва растут.
+		vec2 cell = fract(sq * 18.0) - 0.5;
+		float r = mix(0.12, 0.2, uv.y);
 		col = mix(b, a, smoothstep(r - 0.03, r + 0.03, length(cell)));
 	} else if (fx == 4) {
 		vec2 d = sq - vec2(0.5 * aspect, 0.42);
 		float ang = atan(d.y, d.x);
-		float ray = smoothstep(-0.08, 0.08, sin(ang * 14.0));
+		float ray = smoothstep(-0.04, 0.04, sin(ang * 10.0));
 		col = mix(a, b, ray * smoothstep(0.02, 0.1, length(d)));
 	} else if (fx == 5) {
 		col = mix(a, b, uv.y * 0.6);
@@ -72,7 +74,8 @@ void fragment() {
 		vec3 holo = rainbow(phase);
 		float band = 0.5 + 0.5 * sin((sq.x - sq.y) * 26.0 + tilt.x * 22.0);
 		float fine = 0.5 + 0.5 * sin(sq.y * 380.0);
-		col = mix(a, holo, 0.42 + 0.3 * band);
+		// Радуга вполсилы поверх цвета фона (2026-12-07): раньше забивала всю обложку.
+		col = mix(a, holo, 0.2 + 0.2 * band);
 		col = mix(col, b, 0.18);
 		col += holo * fine * 0.1 + vec3(band * band) * 0.12;
 	} else if (fx == 7) {

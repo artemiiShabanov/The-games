@@ -10,8 +10,13 @@ const NONE := -1
 const TITLE := -2
 const STICKER_SHADER := preload("res://scripts/cover/cover_sticker.gdshader")
 ## Окна кадров на обороте: центр в долях лица, ширина в долях ширины, поворот в градусах.
-const SHOT_SLOTS: Array[Array] = [[Vector2(0.36, 0.2), 0.56, -3.0], [Vector2(0.62, 0.44), 0.56, 2.5]]
-const SHOT_BORDER := 6.0
+## С 2026-12-07 окна стоят ровно, одно под другим: наклонённые «полароиды» спорили со всем остальным.
+const SHOT_SLOTS: Array[Array] = [[Vector2(0.5, 0.2), 0.74, 0.0], [Vector2(0.5, 0.5), 0.74, 0.0]]
+const SHOT_BORDER := 4.0
+## Выходные данные внизу лицевой: поле по бокам, отступ от низа, кегль.
+const IMPRINT_PAD := 28.0
+const IMPRINT_BOTTOM := 26.0
+const IMPRINT_PX := 17
 const STRIP_HEIGHT := 70.0
 const INK := Color("#1C1B19")
 
@@ -62,6 +67,7 @@ func rebuild() -> void:
 	match kind:
 		Kind.FRONT:
 			_add_stickers(CoverData.Side.FRONT)
+			_add_imprint()
 			_add_title()
 		Kind.BACK:
 			_add_shots()
@@ -202,9 +208,7 @@ func _title_label(font_index: int, px: int, ink: Color, style: int, max_width: f
 	var l := Label.new()
 	l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var text := record.title
-	if CoverData.font_caps(font_index):
-		text = text.to_upper()
+	var text := CoverData.font_text(font_index, record.title)
 	var font := CoverData.font(font_index)
 	l.text = text
 	l.add_theme_font_override("font", font)
@@ -213,7 +217,7 @@ func _title_label(font_index: int, px: int, ink: Color, style: int, max_width: f
 	l.add_theme_constant_override("line_spacing", -roundi(px * 0.12))
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	var outline := maxi(roundi(px * 0.22), 4)
+	var outline := maxi(roundi(px * CoverData.tuning().title_outline), 3)
 	match style:
 		1, 2:
 			l.add_theme_constant_override("outline_size", outline)
@@ -241,6 +245,37 @@ func _add_title() -> void:
 	l.rotation = deg_to_rad(float(t.get("rot", 0.0)))
 	add_child(l)
 	_items.append([TITLE, l])
+
+
+## Выходные данные внизу лицевой (2026-12-07): тонкая линия, слева студия, справа жанр и
+## технология, мелко и вразрядку, цветом названия. Не убираются, как копирайт на обороте.
+func _add_imprint() -> void:
+	var ink := Color(CoverData.color(CoverData.title(cover), "color"), 0.9)
+	# Копия, а не обёртка: иначе жирность сбрасывается.
+	var font := (Jelly.fun_font(800) as FontVariation).duplicate() as FontVariation
+	font.spacing_glyph = 2
+	var y := size.y - IMPRINT_BOTTOM - IMPRINT_PX
+	var rule := ColorRect.new()
+	rule.color = Color(ink, 0.55)
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rule.position = Vector2(IMPRINT_PAD, y - 12.0)
+	rule.size = Vector2(size.x - IMPRINT_PAD * 2.0, 2.0)
+	add_child(rule)
+	var texts: Array[String] = [(studio if studio != "" else "Studio").to_upper(),
+			("%s · %s" % [Game.genre_name(record.genre), Game.tech_name(record.tech)]).to_upper()]
+	for i in texts.size():
+		var l := Label.new()
+		l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		l.text = texts[i]
+		l.add_theme_font_override("font", font)
+		l.add_theme_font_size_override("font_size", IMPRINT_PX)
+		l.add_theme_color_override("font_color", ink)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if i == 0 else HORIZONTAL_ALIGNMENT_RIGHT
+		l.clip_text = true
+		l.position = Vector2(IMPRINT_PAD, y)
+		l.size = Vector2(size.x - IMPRINT_PAD * 2.0, IMPRINT_PX + 8.0)
+		add_child(l)
 
 
 ## Корешок: название одной строкой снизу вверх, шрифт и цвет как на лицевой.

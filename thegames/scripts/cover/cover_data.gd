@@ -19,7 +19,9 @@ const FX_NAMES: Array[String] = ["Цвет", "Градиент", "Полосы",
 const FX_ART := 8
 ## Стиль стикера и названия.
 const STYLE_NAMES: Array[String] = ["Без обводки", "Белая обводка", "Тёмная обводка", "Тень"]
-const FONT_NAMES: Array[String] = ["Жирный", "Лёгкий", "Наклонный", "Узкий", "С засечками", "Машинка", "Плакат", "От руки"]
+## Все восемь это начертания шрифта оболочки Nunito (2026-12-07; системные «с засечками»,
+## «машинка», «от руки» сняты: рядом с интерфейсом выглядели чужими).
+const FONT_NAMES: Array[String] = ["Жирный", "Лёгкий", "Наклонный", "Узкий", "Широкий", "Ровный", "Плакат", "Строчный"]
 const SHOT_SLOTS := 2
 
 static var _fonts: Dictionary[int, Font] = {}
@@ -94,93 +96,127 @@ static func font(i: int) -> Font:
 		0:
 			f = Jelly.fun_font(900)
 		1:
-			var v := FontVariation.new()
-			v.base_font = Jelly.fun_font(300)
+			var v := _nunito(300)
 			v.spacing_glyph = 3
 			f = v
 		2:
-			var v := FontVariation.new()
-			v.base_font = Jelly.fun_font(800)
+			var v := _nunito(800)
 			v.variation_transform = Transform2D(Vector2(1, 0), Vector2(0.24, 1), Vector2.ZERO)
 			f = v
 		3:
-			var v := FontVariation.new()
-			v.base_font = Jelly.fun_font(900)
+			var v := _nunito(900)
 			v.variation_transform = Transform2D(Vector2(0.68, 0), Vector2(0, 1), Vector2.ZERO)
 			f = v
 		4:
-			f = _system(["Georgia", "Times New Roman", "DejaVu Serif", "serif"], 700)
+			var v := _nunito(800)
+			v.variation_transform = Transform2D(Vector2(1.28, 0), Vector2(0, 1), Vector2.ZERO)
+			v.spacing_glyph = 2
+			f = v
 		5:
-			f = _system(["Courier New", "Menlo", "Consolas", "DejaVu Sans Mono", "monospace"], 700)
+			var v := _nunito(600)
+			v.spacing_glyph = 1
+			f = v
 		6:
-			f = _system(["Impact", "Arial Black", "Haettenschweiler", "sans-serif"], 400)
+			var v := _nunito(1000)
+			v.variation_transform = Transform2D(Vector2(0.82, 0), Vector2(0, 1), Vector2.ZERO)
+			v.spacing_glyph = -1
+			f = v
 		_:
-			f = _system(["Marker Felt", "Chalkboard SE", "Comic Sans MS", "Segoe Print", "cursive"], 700)
+			var v := _nunito(900)
+			v.spacing_glyph = -2
+			f = v
 	_fonts[i] = f
 	return f
 
 
-## Шрифты 1 и 3 набираются заглавными: тонкий вразрядку и узкий плакатный.
+## Копия начертания Nunito под свои сдвиги: обёртка `FontVariation` поверх него сбрасывает
+## ось жирности, и все шрифты выходили тонкими.
+static func _nunito(weight: int) -> FontVariation:
+	return (Jelly.fun_font(weight) as FontVariation).duplicate() as FontVariation
+
+
+## Шрифты, которые набираются заглавными: тонкий вразрядку, узкий, широкий, плакат.
 static func font_caps(i: int) -> bool:
 	i = posmod(i, FONT_NAMES.size())
-	return i == 1 or i == 3 or i == 6
+	return i == 1 or i == 3 or i == 4 or i == 6
 
 
-static func _system(names: Array, weight: int) -> Font:
-	var f := SystemFont.new()
-	f.font_names = PackedStringArray(names)
-	f.font_weight = weight
-	f.allow_system_fallback = true
-	return f
+## Название в регистре шрифта: заглавными, строчными («Строчный») или как есть.
+static func font_text(i: int, text: String) -> String:
+	if font_caps(i):
+		return text.to_upper()
+	return text.to_lower() if posmod(i, FONT_NAMES.size()) == 7 else text
+
+
+## Тот же цвет на шаг светлее или темнее: второй цвет узора «тон в тон».
+static func tone(c: Color, shift: float) -> Color:
+	return c.darkened(shift) if c.get_luminance() > 0.35 else c.lightened(shift * 1.3)
+
+
+static func _pick(rng: RandomNumberGenerator, weights: Array[float], count: int) -> int:
+	var total := 0.0
+	for i in mini(count, weights.size()):
+		total += weights[i]
+	var roll := rng.randf() * total
+	for i in mini(count, weights.size()):
+		roll -= weights[i]
+		if roll <= 0.0:
+			return i
+	return 0
 
 
 static func _contrast(c: Color) -> Color:
 	return Color("#1C1B19") if c.get_luminance() > 0.55 else Color.WHITE
 
 
-## Случайная обложка: два цвета и эффект на сторону, название в верхней трети, крупный стикер
-## и несколько мелких на лицевой, пара на обороте, первые кадры плейтеста в окнах. `ids` это
-## стикеры игры (`CoverStickers.ids_for`), `shot_paths` снятые кадры, `arts` фоны из игры
-## (`CoverStickers.backgrounds`): с ними среди эффектов выпадает и «Из игры».
+## Случайная обложка в духе оболочки (2026-12-07): одна подобранная пара «фон и цвет
+## названия» из `CoverTuning.pairs`, узор тон в тон, спокойные эффекты чаще ярких, коробка
+## чёрная, белая или в тон фона. Название ровно, без обводки (на картинке из игры и голограмме
+## с тонкой обводкой); один крупный стикер по центру и до двух мелких, без сильных наклонов.
+## `ids` это стикеры игры (`CoverStickers.ids_for`), `shot_paths` снятые кадры, `arts` фоны из
+## игры (`CoverStickers.backgrounds`): с ними среди эффектов выпадает и «Из игры».
 static func random(rng: RandomNumberGenerator, ids: PackedStringArray, shot_paths: PackedStringArray,
 		arts := PackedStringArray()) -> Dictionary:
+	var tune := tuning()
 	var colors := palette()
 	var cover := {}
-	var a := rng.randi_range(2, colors.size() - 1)
-	var b := (a + rng.randi_range(1, 4)) % colors.size()
-	cover["case"] = hex(colors[rng.randi_range(0, colors.size() - 1)])
-	var fx_max := FX_ART if not arts.is_empty() else FX_ART - 1
-	cover["front"] = {"color": hex(colors[a]), "color2": hex(colors[b]), "fx": rng.randi_range(0, fx_max)}
-	cover["back"] = {"color": hex(colors[b]), "color2": hex(colors[a]), "fx": rng.randi_range(0, fx_max)}
+	var pair := tune.pairs[rng.randi_range(0, tune.pairs.size() - 1)] if not tune.pairs.is_empty() else Vector2i(0, 1)
+	var bg := colors[clampi(pair.x, 0, colors.size() - 1)]
+	var ink := colors[clampi(pair.y, 0, colors.size() - 1)]
+	var fx := _pick(rng, tune.fx_weights, FX_ART + 1 if not arts.is_empty() else FX_ART)
+	# Градиент уходит дальше по светлоте, узоры едва отличаются от фона.
+	var second := tone(bg, tune.tone_shift * (2.2 if fx == 1 else 1.0))
+	var case_roll := rng.randf()
+	cover["case"] = hex(Color("#1C1B19") if case_roll < 0.45 else (colors[0] if case_roll < 0.7 else bg.darkened(0.3)))
+	cover["front"] = {"color": hex(bg), "color2": hex(second), "fx": fx}
+	# Оборот спокойнее лицевой: тот же цвет, без коллекционных эффектов.
+	cover["back"] = {"color": hex(bg), "color2": hex(second), "fx": fx if fx <= 3 else 0}
 	if not arts.is_empty():
 		cover["front"]["art"] = arts[rng.randi_range(0, arts.size() - 1)]
 		cover["back"]["art"] = arts[rng.randi_range(0, arts.size() - 1)]
-	var ink := _contrast(colors[a])
+	var busy := fx == FX_ART or fx == 6
 	cover["title"] = {
 		"font": rng.randi_range(0, FONT_NAMES.size() - 1),
-		"color": hex(ink),
-		# Обводка противоположного тона: название читается на любом эффекте.
-		"style": 2 if ink.get_luminance() > 0.5 else 1,
-		"x": 0.5, "y": rng.randf_range(0.14, 0.24),
-		"size": rng.randf_range(0.9, 1.25), "rot": snappedf(rng.randf_range(-6.0, 6.0), 0.5),
+		"color": hex(ink if not busy else _contrast(bg)),
+		"style": 0 if not busy else (2 if _contrast(bg).get_luminance() > 0.5 else 1),
+		"x": 0.5, "y": rng.randf_range(0.16, 0.2),
+		"size": rng.randf_range(1.0, 1.2), "rot": 0.0,
 	}
 	var list: Array = []
 	if not ids.is_empty():
-		var style := rng.randi_range(0, STYLE_NAMES.size() - 1)
-		list.append({"id": ids[0], "side": Side.FRONT, "x": 0.5, "y": rng.randf_range(0.56, 0.64),
-				"size": rng.randf_range(1.7, 2.2), "rot": snappedf(rng.randf_range(-8.0, 8.0), 0.5), "style": style})
-		var extra := rng.randi_range(1, 3)
-		for k in extra:
+		var style := 0 if not busy else 1
+		list.append({"id": ids[0], "side": Side.FRONT, "x": 0.5, "y": rng.randf_range(0.58, 0.62),
+				"size": rng.randf_range(1.8, 2.1), "rot": 0.0, "style": style})
+		for k in rng.randi_range(0, 2):
 			var id := ids[rng.randi_range(0, ids.size() - 1)]
 			var left := k % 2 == 0
 			list.append({"id": id, "side": Side.FRONT,
-					"x": rng.randf_range(0.14, 0.3) if left else rng.randf_range(0.7, 0.86),
-					"y": rng.randf_range(0.42, 0.9), "size": rng.randf_range(0.6, 1.0),
-					"rot": snappedf(rng.randf_range(-20.0, 20.0), 0.5), "style": style})
-		for k in rng.randi_range(1, 2):
-			list.append({"id": ids[rng.randi_range(0, ids.size() - 1)], "side": Side.BACK,
-					"x": rng.randf_range(0.14, 0.86), "y": rng.randf_range(0.7, 0.84),
-					"size": rng.randf_range(0.6, 0.9), "rot": snappedf(rng.randf_range(-15.0, 15.0), 0.5), "style": style})
+					"x": rng.randf_range(0.16, 0.24) if left else rng.randf_range(0.76, 0.84),
+					"y": rng.randf_range(0.44, 0.8), "size": rng.randf_range(0.55, 0.8),
+					"rot": snappedf(rng.randf_range(-8.0, 8.0), 0.5), "style": style})
+		list.append({"id": ids[rng.randi_range(0, ids.size() - 1)], "side": Side.BACK,
+				"x": rng.randf_range(0.2, 0.8), "y": rng.randf_range(0.74, 0.8),
+				"size": rng.randf_range(0.6, 0.8), "rot": 0.0, "style": style})
 	cover["stickers"] = list
 	var picked: Array = []
 	for k in SHOT_SLOTS:

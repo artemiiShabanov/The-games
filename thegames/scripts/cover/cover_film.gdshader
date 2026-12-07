@@ -26,7 +26,7 @@ void fragment() {
 	vec2 p = local_pos.xy / half_size.xy;
 	float w = r.x * 1.7 + r.y * 0.6 + p.x * 0.3 - p.y * 0.16;
 	// Полосы повторяются по углу: блик есть и в покое, и на любом повороте коробки.
-	float window = smoothstep(0.8, 1.0, sin(w * 4.5 + 2.14)) * 0.26 + smoothstep(0.985, 1.0, sin(w * 4.5 + 3.3)) * 0.2;
+	float window = smoothstep(0.8, 1.0, sin(w * 4.5 + 2.14)) * 0.13 + smoothstep(0.985, 1.0, sin(w * 4.5 + 3.3)) * 0.1;
 	float fres = pow(1.0 - max(dot(n, v), 0.0), 3.0) * 0.4;
 	// Сварной шов плёнки: тонкая светлая кромка по периметру больших граней.
 	float seam = 0.0;

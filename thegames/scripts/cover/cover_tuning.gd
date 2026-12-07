@@ -4,13 +4,26 @@ extends Resource
 ## стикеров и названия, когда снимать кадры плейтеста. Ресурс `res://resources/cover.tres`.
 
 @export_group("Палитра")  # i18n: skip
-## Цвета фона, коробки и названия: один набор на всё.
+## Цвета фона, коробки и названия: один набор на всё. С 2026-12-07 это тона оболочки и её
+## палитр (бумага, чернила, красный лампы, охра, оливковый, тёмно-синий и соседи), а не радуга:
+## любые два рядом не кричат.
 @export var colors: Array[Color] = [
-	Color("#F4F1EC"), Color("#1C1B19"), Color("#CB2F43"), Color("#E2622B"),
-	Color("#E2B540"), Color("#8DBB3C"), Color("#1A7444"), Color("#00B49B"),
-	Color("#78CDD0"), Color("#006EB8"), Color("#1C4286"), Color("#6A4CE0"),
-	Color("#C254B8"), Color("#F29CB7"), Color("#8A5A3C"), Color("#8E8E93"),
+	Color("#F4F1EC"), Color("#1C1B19"), Color("#CB2F43"), Color("#C8553D"),
+	Color("#E2B540"), Color("#A6A159"), Color("#1A7444"), Color("#2F8F83"),
+	Color("#78CDD0"), Color("#006EB8"), Color("#1C4286"), Color("#4B3B6B"),
+	Color("#E3A3AE"), Color("#D9C8A9"), Color("#6B4A3A"), Color("#8E8A82"),
 ]
+## Пары случайной обложки: номер цвета фона и номер цвета названия в `colors`. Подобраны руками.
+@export var pairs: Array[Vector2i] = [
+	Vector2i(0, 2), Vector2i(0, 10), Vector2i(0, 1), Vector2i(1, 4), Vector2i(1, 0), Vector2i(1, 8),
+	Vector2i(2, 0), Vector2i(3, 0), Vector2i(4, 1), Vector2i(5, 1), Vector2i(6, 13), Vector2i(7, 0),
+	Vector2i(8, 10), Vector2i(9, 0), Vector2i(10, 4), Vector2i(10, 8), Vector2i(11, 12), Vector2i(12, 11),
+	Vector2i(13, 14), Vector2i(13, 2), Vector2i(14, 13), Vector2i(15, 0),
+]
+## Случайная обложка: веса эффектов фона по порядку `CoverData.FX_NAMES` (спокойные чаще) и
+## насколько второй цвет узора отходит от первого по светлоте (тон в тон).
+@export var fx_weights: Array[float] = [5.0, 2.0, 2.0, 2.0, 1.0, 1.0, 1.0, 1.0, 2.0]
+@export var tone_shift := 0.1
 
 @export_group("Коробка")  # i18n: skip
 ## Лицо обложки в пикселях своего вьюпорта; коробка в метрах это лицо, делённое на `px_per_unit`.
@@ -43,6 +56,8 @@ extends Resource
 @export var move_step := 0.02
 ## Кегль названия при размере 1, пиксели лица.
 @export var title_px := 64
+## Обводка названия в долях кегля.
+@export var title_outline := 0.09
 @export var title_size_min := 0.5
 @export var title_size_max := 2.0
 

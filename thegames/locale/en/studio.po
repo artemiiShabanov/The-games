@@ -741,3 +741,12 @@ msgstr "%s ×%d · %d%% easier"
 
 msgid "%s или любая клавиша: начать"
 msgstr "%s or any key to start"
+
+msgid "Широкий"
+msgstr "Wide"
+
+msgid "Ровный"
+msgstr "Regular"
+
+msgid "Строчный"
+msgstr "Lowercase"
