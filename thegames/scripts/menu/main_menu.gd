@@ -10,10 +10,24 @@ extends Control
 ## В правом верхнем углу карточки пилюля «ИИ» (2026-11-27): ↑ со слотов или клик, открывает
 ## панель с пометкой о том, что контент игры создан с помощью ИИ.
 ## Под автотестом без `--menu` меню сразу открывает игру без слота, как раньше.
+## Заставка (2026-12-07): при первом открытии меню за запуск на бумажном фоне логотип Studio
+## Running, строка автора и пометка об ИИ; три секунды, любая клавиша или клик пропускают.
+## Под автотестом только с `--splash` (`--menu --splash --frames=120`).
 
 const GAME_PATH := "res://scenes/main.tscn"
 const SLOT_SIZE := Vector2(480, 300)
 const LOGO := 96.0
+## Заставка: кегль логотипа, сколько стоит целиком, проявление строки и уход, сдвиг строк
+## по времени, подъём при проявлении.
+const SPLASH_FONT := 168
+const SPLASH_SECONDS := 3.0
+const SPLASH_IN := 0.5
+const SPLASH_OUT := 0.35
+const SPLASH_STEP := 0.45
+const SPLASH_RISE := 18.0
+
+## Заставка показана: при возврате в меню из игры её нет.
+static var _splash_shown := false
 
 var focus := 0
 var saves: Array[RunSave] = []
@@ -43,6 +57,8 @@ var _leaving := false
 var _ai: PanelContainer
 var _ai_lift: JellyLift
 var _about: Control
+var _splash: Control
+var _splash_skip := false
 
 
 func _ready() -> void:
@@ -69,6 +85,9 @@ func _ready() -> void:
 	# Заглавная тема Studio Running (2026-11-18); молчит, пока открыта галерея с демками.
 	_bed = MusicBed.main(Music.tuning().menu_db)
 	add_child(_bed)
+	if (not _splash_shown and not AutoTest.enabled) or (AutoTest.enabled and args.has("splash")):
+		_splash_shown = true
+		await _show_splash()
 	# Первый запуск (2026-11-18): сначала язык, меню после выбора. Автотест: `--first-launch`.
 	if (Options.language == "" and not AutoTest.enabled) or (AutoTest.enabled and args.has("first-launch")):
 		_leaving = true
@@ -109,6 +128,11 @@ func _open_game(slot: int, save: RunSave) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	# Выбор может синхронно увести экран из дерева, поэтому вьюпорт берётся заранее.
 	var viewport := get_viewport()
+	if _splash != null:
+		if MouseUi.is_click(event) or GameInput.is_any_press(event):
+			_splash_skip = true
+			MouseUi.consume(viewport)
+		return
 	if _leaving or _gallery != null or _options != null or _settings != null:
 		return
 	if _about != null:
@@ -646,6 +670,68 @@ static func _on_ink(c: Color) -> Color:
 	if c == Style.INK_3:
 		return Style.INK_2.lightened(0.25)
 	return c.lightened(0.45)
+
+
+## Заставка запуска: логотип с горящей лампой, под ним автор и пометка об ИИ. Строки
+## проявляются по очереди снизу вверх на полшага, всё вместе гаснет перед меню.
+func _show_splash() -> void:
+	_splash = Control.new()
+	_splash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_splash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_splash)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_splash.add_child(center)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 0)
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	center.add_child(column)
+	var logo := GameLogo.new()
+	logo.font_size = SPLASH_FONT
+	logo.inset = 0.0
+	logo.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 56)
+	var rule := ColorRect.new()
+	rule.color = Style.ACCENT
+	rule.custom_minimum_size = Vector2(64, 4)
+	rule.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var gap2 := Control.new()
+	gap2.custom_minimum_size = Vector2(0, 28)
+	var author := _label(tr("Игра Артемия Шабанова"), Style.FONT_H2, Style.INK)
+	author.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var gap3 := Control.new()
+	gap3.custom_minimum_size = Vector2(0, 10)
+	var ai := _label(tr("Создана с помощью искусственного интеллекта"), Style.FONT_BODY, Style.INK_2)
+	ai.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	for node: Control in [logo, gap, rule, gap2, author, gap3, ai]:
+		column.add_child(node)
+	var skip := Debug.skip_cards
+	if not skip:
+		# Проявление по очереди: логотип, черта, автор, пометка. Сдвиг рисованием, не местом:
+		# строки стоят в контейнере.
+		var parts: Array[Control] = [logo, rule, author, ai]
+		for i in parts.size():
+			var part := parts[i]
+			part.modulate.a = 0.0
+			var tw := create_tween()
+			tw.tween_interval(0.15 + SPLASH_STEP * i)
+			tw.tween_property(part, "modulate:a", 1.0, SPLASH_IN).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+		_splash.position.y = SPLASH_RISE
+		create_tween().tween_property(_splash, "position:y", 0.0, SPLASH_IN + SPLASH_STEP * parts.size()) \
+				.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	_splash_skip = false
+	var left := SPLASH_SECONDS if not skip else 0.05
+	while left > 0.0 and not _splash_skip:
+		await get_tree().process_frame
+		left -= get_process_delta_time()
+	if not skip:
+		var out := create_tween()
+		out.tween_property(_splash, "modulate:a", 0.0, SPLASH_OUT)
+		await out.finished
+	_splash.queue_free()
+	_splash = null
 
 
 func _label(text: String, font_size: int, color: Color) -> Label:

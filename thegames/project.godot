@@ -16,6 +16,9 @@ config/use_custom_user_dir=true
 config/custom_user_dir_name="Godot/app_userdata/The Games"
 config/features=PackedStringArray("4.7", "Forward Plus")
 config/icon="res://icon.png"
+boot_splash/bg_color=Color(0.957, 0.945, 0.925, 1)
+boot_splash/image="res://boot_splash.png"
+boot_splash/fullsize=false
 
 [autoload]
 

@@ -122,7 +122,7 @@
   --time-scale=4 --frames=6500` (`--releases=N` другое число, `--draw` разыгрывает стартовую пару как в игре, `--cap=N` свой кап, `--broke-at=N` банкротство перед фазой студии релиза N, `--remake` студия с вектором и «Ремейками», бот берёт ремейк (`--remake=lowpoly` с 3D вместо вектора), `--techs` студия со всеми четырьмя купленными технологиями, `--start-tech=N` старт с технологии N, `--refuse-events`
   бот отвечает на вставки последним вариантом; `--after` бот идёт путём игрока после релиза: ставит на критиков, прокачка ждёт на главном экране; `--slot=N` сохранять в тестовый слот, `--resume`
   продолжить из него). Главная сцена проекта это меню (#71): под автотестом без `--menu` оно
-  сразу открывает игру; меню кадром `--menu --frames=60` (`--settings` экран сеттингов поверх, `--ai` панель с пометкой об ИИ). Сеттинги и достижения (#139): на главном экране `--scene=hub_test --no-checks --pop=settings
+  сразу открывает игру; меню кадром `--menu --frames=60` (`--settings` экран сеттингов поверх, `--ai` панель с пометкой об ИИ, `--splash --frames=150` заставка запуска). Сеттинги и достижения (#139): на главном экране `--scene=hub_test --no-checks --pop=settings
   [--achieved=treasure,ten] [--buy-setting=ninja]`, пилюля достижения `--pop=toast`; условия и «новый сеттинг» проверяет `profile_test`; редкость
   достижений моделью `python3 tools/model_run.py --achievements`. Студия на фоне (#80): `--scene=studio_backdrop_test --frames=600`
   (`--stage=0..3`, `--people=N --upgrades=a,b`, `--grid` четыре стадии сеткой, `--card`
@@ -181,6 +181,7 @@
 - Музыка (#87): `python3 tools/music.py --write` пишет темы и ударные в `assets/music/`
   (нужен sox), на слух вне игры `--themes <tech>` и `--pilot` (mp3 в `debug/playtest/music/`),
   `--one <сеттинг> <tech> <жанр> out.mp3`; в игре дебаг-меню «Музыка». Заглавная тема меню и главного экрана забега: `python3 tools/main_theme.py [--preview]` (`assets/music/main_theme.ogg`, с `--preview` mp3 на две петли в `debug/playtest/music/`).
+- Картинка запуска движка (логотип на бумажном фоне): `python3 tools/boot_splash.py [--preview out.png]` пишет `thegames/boot_splash.png`.
 - Иконка окна и приложения: `python3 tools/app_icon.py [--preview out.png]` пишет `thegames/icon.png`.
 - Портреты внешних персонажей (#140): `python3 tools/portraits.py` пишет листы 24×24 в
   `assets/portraits/`, лист всех настроений `--preview out.png`; в игре вставка

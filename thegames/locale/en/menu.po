@@ -236,3 +236,9 @@ msgstr "maroon"
 
 msgid "фиолетовое"
 msgstr "purple"
+
+msgid "Игра Артемия Шабанова"
+msgstr "A game by Artemii Shabanov"
+
+msgid "Создана с помощью искусственного интеллекта"
+msgstr "Made with artificial intelligence"
