@@ -55,6 +55,7 @@ var slack := 2
 var picture := 0
 var n := 4
 var k := 3
+var fill_origin := 0
 var grid: PackedInt32Array = []
 ## Что показывается: отстаёт от `grid` на время волны.
 var shown: PackedInt32Array = []
@@ -238,14 +239,14 @@ func _fill(color: int) -> void:
 	if done_left > 0.0:
 		return
 	used += 1
-	if used > budget or color == grid[0]:
+	if used > budget or color == grid[fill_origin]:
 		errors += 1
 	var region := _region(grid)
-	_jelly_fill(region, color, color == grid[0])
-	if color == grid[0]:
+	_jelly_fill(region, color, color == grid[fill_origin])
+	if color == grid[fill_origin]:
 		_miss_sound.play()
 	else:
-		# Волна от угла: клетки старой области меняют цвет по удалению от (0, 0).
+		# Волна от точки заливки: клетки старой области меняют цвет по удалению от точки заливки.
 		var dist := _distances(region)
 		for cell in region:
 			grid[cell] = color
@@ -261,19 +262,19 @@ func _fill(color: int) -> void:
 
 func _uniform(g: PackedInt32Array) -> bool:
 	for i in g.size():
-		if g[i] != g[0]:
+		if g[i] != g[fill_origin]:
 			return false
 	return true
 
 
-## Клетки, связанные с углом тем же цветом.
+## Клетки, связанные с точкой заливки тем же цветом.
 func _region(g: PackedInt32Array) -> Array[int]:
-	var color := g[0]
+	var color := g[fill_origin]
 	var seen := PackedByteArray()
 	seen.resize(n * n)
 	var out: Array[int] = []
-	var stack: Array[int] = [0]
-	seen[0] = 1
+	var stack: Array[int] = [fill_origin]
+	seen[fill_origin] = 1
 	while not stack.is_empty():
 		var c: int = stack.pop_back()
 		out.append(c)
@@ -284,11 +285,11 @@ func _region(g: PackedInt32Array) -> Array[int]:
 	return out
 
 
-## Расстояния по сетке от угла внутри области, для волны.
+## Расстояния по сетке от точки заливки внутри области, для волны.
 func _distances(region: Array[int]) -> Dictionary:
 	var dist := {}
-	var queue: Array[int] = [0]
-	dist[0] = 0
+	var queue: Array[int] = [fill_origin]
+	dist[fill_origin] = 0
 	var inside := {}
 	for c in region:
 		inside[c] = true
@@ -330,7 +331,7 @@ func _greedy_choice(g: PackedInt32Array) -> int:
 	var best := -1
 	var best_size := -1
 	for c in k:
-		if c == g[0]:
+		if c == g[fill_origin]:
 			continue
 		var s := _region_size_after(g, c)
 		if s > best_size:

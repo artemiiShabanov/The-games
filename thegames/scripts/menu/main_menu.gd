@@ -88,6 +88,8 @@ func _ready() -> void:
 	if (not _splash_shown and not AutoTest.enabled) or (AutoTest.enabled and args.has("splash")):
 		_splash_shown = true
 		await _show_splash()
+		if not is_inside_tree():
+			return
 	# Первый запуск (2026-11-18): сначала язык, меню после выбора. Автотест: `--first-launch`.
 	if (Options.language == "" and not AutoTest.enabled) or (AutoTest.enabled and args.has("first-launch")):
 		_leaving = true
@@ -725,6 +727,9 @@ func _show_splash() -> void:
 	var left := SPLASH_SECONDS if not skip else 0.05
 	while left > 0.0 and not _splash_skip:
 		await get_tree().process_frame
+		# Дебаг-меню может сменить сцену посреди заставки.
+		if not is_inside_tree():
+			return
 		left -= get_process_delta_time()
 	if not skip:
 		var out := create_tween()

@@ -78,7 +78,7 @@ func _on_start() -> void:
 		_ok_sfx.append(p)
 	_pop_sfx = MiniSfx.miss()
 	_low_sfx = MiniSfx.miss(160.0)
-	_grow_sfx = Sfx.player(Sfx.hiss(0.2, 0.08))
+	_grow_sfx = MiniSfx.squish(120.0, -8.0) if Style.terminal() else Sfx.player(Sfx.hiss(0.2, 0.08))
 	for p: AudioStreamPlayer in [_pop_sfx, _low_sfx, _grow_sfx]:
 		add_child(p)
 	_next_balloon()

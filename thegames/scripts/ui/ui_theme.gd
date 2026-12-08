@@ -67,8 +67,28 @@ func _register_debug() -> void:
 	SalesGrade.register_debug()
 	# Проба стиля разработки (2026-12-07): «тёмный» или «терминал».
 	Debug.add_choice(&"Оболочка", "Стиль разработки", Style.DEV_STYLES,  # i18n: skip
-			func() -> String: return Style.DEV_STYLES[Style.dev_style],
-			func(v: String) -> void: Style.set_dev_style(maxi(Style.DEV_STYLES.find(v), 0)), true)
+			func() -> String: return Style.DEV_STYLES[Options.dev_style],
+			func(v: String) -> void:
+				Options.set_dev_style(maxi(Style.DEV_STYLES.find(v), 0))
+				Options.save())
+	Debug.add_color(&"Оболочка", "Акцент терминала",  # i18n: skip
+			func() -> Color: return Options.terminal_accent, Options.set_terminal_accent,
+			Style.TERMINAL_DEFAULT_ACCENT, _draw_terminal_sample, Options.save)
+
+
+func _draw_terminal_sample(sample: Control) -> void:
+	var colors := Style.terminal_base()
+	var area := Rect2(Vector2(0, 4), Vector2(sample.size.x, sample.size.y - 8))
+	sample.draw_rect(area, colors[0])
+	sample.draw_rect(Rect2(area.position, Vector2(area.size.x, 33)), colors[2])
+	sample.draw_rect(area, colors[5], false, 1.0)
+	var font := Style.mono_font()
+	sample.draw_string(font, Vector2(14, 28), "> #" + Style.terminal_accent.to_html(false).to_upper(),
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 21, colors[3])
+	sample.draw_string(font, Vector2(14, 70), "Спринт готов к запуску",  # i18n: skip
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 20, colors[4])
+	for i in 6:
+		sample.draw_rect(Rect2(area.end.x - 156 + i * 22, 53, 14, 14), colors[3] if i < 4 else colors[5], i < 4)
 
 
 func _set_palette(v: String) -> void:

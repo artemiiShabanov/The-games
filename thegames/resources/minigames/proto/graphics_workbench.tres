@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="MinigameDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/minigames/minigame_def.gd" id="1_def"]
+[ext_resource type="PackedScene" path="res://scenes/minigames/graphics_workbench.tscn" id="2_scene"]
+
+[sub_resource type="Curve" id="Curve_size"]
+_limits = [5, 9, 0.0, 1.0]
+_data = [Vector2(0, 5), 4.0, 4.0, 1, 1, Vector2(1, 9), 4.0, 4.0, 1, 1]
+point_count = 2
+
+[sub_resource type="Curve" id="Curve_hint"]
+_data = [Vector2(0, 0.5), 0.12, 0.12, 1, 1, Vector2(1, 0.62), 0.12, 0.12, 1, 1]
+point_count = 2
+
+[sub_resource type="Curve" id="Curve_colors"]
+_limits = [3, 4, 0.0, 1.0]
+_data = [Vector2(0, 3), 1.0, 1.0, 1, 1, Vector2(1, 4), 1.0, 1.0, 1, 1]
+point_count = 2
+
+[sub_resource type="Curve" id="Curve_slack"]
+_data = [Vector2(0, 1), -2.0, -2.0, 1, 1, Vector2(0.5, 0), 0.0, 0.0, 0, 1, Vector2(1, 0), 0.0, 0.0, 1, 1]
+point_count = 3
+
+[resource]
+script = ExtResource("1_def")
+id = &"graphics_workbench"
+aspect = 3
+verb = "Собери спрайт"
+hint = "Стрелки и ␣ отмечают отличие. Затем ↑ ↓ выбирают цвет, ␣ заливает сетку."
+mouse_hint = "клик по отличию, затем по цвету"
+time_seconds = 45.0
+scene = ExtResource("2_scene")
+inputs = Array[StringName]([&"move_up", &"move_down", &"move_left", &"move_right", &"action_a"])
+params = Dictionary[StringName, Curve]({
+&"colors": SubResource("Curve_colors"),
+&"size": SubResource("Curve_size"),
+&"slack": SubResource("Curve_slack"),
+&"hint_share": SubResource("Curve_hint")
+})

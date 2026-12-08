@@ -3,7 +3,7 @@ extends Control
 ## Раннер спринтов релиза, спека `docs/specs/minigames.md`. Спринты идут цепочкой в одной большой
 ## карточке `CardFrame` поверх студии (решение 2026-11-05): карточка всплывает снизу с первым
 ## интро и держится до конца релиза, внутри интро (ждёт нажатия, 2026-12-07) → мини-игра → короткий вдох → следующее интро
-## сменяются сдвигом справа налево (темп, 2026-11-18: без карточки результата и без паузы на
+## сменяются сдвигом справа налево, а в терминале обновляются на месте (без карточки результата и паузы на
 ## студию между спринтами). Исход скрыт: мини-игра отдаёт счёт 0..1, баг разыгрывается по кривой
 ## `SprintTuning.bug_chance` от своего сида спринта, игрок встречает его в демке, а штампы видит
 ## на итоге релиза. Каждый следующий спринт релиза сложнее на `chain_t_step`. Интро и вдох
@@ -95,6 +95,8 @@ func _ready() -> void:
 	chrome.add_child(_dots)
 
 	_frame = CardFrame.new()
+	if Style.terminal():
+		_frame.use_terminal_window()
 	add_child(_frame)
 	_content = _frame.content
 
@@ -174,7 +176,13 @@ func _run_sprint(def: MinigameDef) -> void:
 	results.append(success)
 	sprint_scored.emit(def, score, success)
 	sprint_finished.emit(def, success)
-	ShellSounds.play(&"done")
+	if _frame.terminal_window:
+		var cue := MiniSfx.win(392.0, -9.0)
+		add_child(cue)
+		cue.finished.connect(cue.queue_free)
+		cue.play()
+	else:
+		ShellSounds.play(&"done")
 
 	phase = Phase.RESULT
 	_dots.queue_redraw()
@@ -247,6 +255,13 @@ func _set_view(view: Control) -> void:
 ## сам результат.
 func _switch_view(view: Control, sound := true) -> void:
 	var old := _view
+	if _frame.terminal_window:
+		_set_view(view)
+		if old != null:
+			old.hide()
+		_frame.terminal_refresh(sound)
+		await get_tree().process_frame
+		return
 	_view = view
 	_fit_view(view)
 	_content.add_child(view)
@@ -274,14 +289,15 @@ func _fit_view(view: Control) -> void:
 # --- Карточки -------------------------------------------------------------------------------
 
 func _make_intro_card(def: MinigameDef) -> Control:
+	if Style.terminal():
+		return _make_queue_card(def)
 	var card := _card_base()
 	var column := _center_column(card)
 	# Над чем работаем, стоит над глаголом (2026-12-07): кружок с буквой снят, этап показывает
 	# полоса вверху.
 	column.add_child(_label(def.owner_name().to_upper(), Style.FONT_BODY, Style.INK_2))
 	column.add_child(_spacer(16))
-	# Терминал: глагол как команда в строке ввода.
-	column.add_child(_label("> %s_" % def.verb.to_lower() if Style.terminal() else def.verb, Style.FONT_VERB, Style.INK))
+	column.add_child(_label(def.verb, Style.FONT_VERB, Style.INK))
 	# Правила одной строкой всегда (2026-12-07): экран ждёт нажатия, прочитать есть когда.
 	column.add_child(_spacer(8))
 	column.add_child(_label(def.hint, Style.FONT_H2, Style.INK_2))
@@ -298,6 +314,105 @@ func _make_intro_card(def: MinigameDef) -> Control:
 		blink.tween_property(go, "modulate:a", 1.0, 0.7)
 	card.add_child(HintPill.bottom_bar(HintPill.for_inputs(def.inputs, def.mouse_hint)))
 	return card
+
+
+func _make_queue_card(def: MinigameDef) -> Control:
+	var card := _card_base()
+	var window := MarginContainer.new()
+	window.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for side in ["left", "right", "top", "bottom"]:
+		window.add_theme_constant_override("margin_" + side, 30)
+	card.add_child(window)
+	window.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var layout := VBoxContainer.new()
+	layout.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layout.add_theme_constant_override("separation", 20)
+	window.add_child(layout)
+	layout.add_child(_queue_label(tr("Очередь задач"), 28, Style.INK))
+	layout.add_child(HSeparator.new())
+	var body := HBoxContainer.new()
+	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 32)
+	layout.add_child(body)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size.x = 530
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.mouse_filter = Control.MOUSE_FILTER_PASS
+	body.add_child(scroll)
+	var rows := VBoxContainer.new()
+	rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rows.add_theme_constant_override("separation", 4)
+	scroll.add_child(rows)
+	for i in plan.size():
+		var row := _queue_row(plan.defs[i], i)
+		rows.add_child(row)
+		if i == index:
+			scroll.ensure_control_visible.call_deferred(row)
+	body.add_child(VSeparator.new())
+	var detail := VBoxContainer.new()
+	detail.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	detail.add_theme_constant_override("separation", 16)
+	body.add_child(detail)
+	detail.add_child(_queue_label(def.owner_name().to_upper(), 20, Style.INK_2))
+	detail.add_child(_queue_label(tr(def.verb), 54, Style.INK))
+	var hint := _queue_label(tr(def.hint), 24, Style.INK_2)
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	detail.add_child(hint)
+	var help := _help(def)
+	if help != "":
+		detail.add_child(_queue_label(help, 18, Style.INK_2))
+	layout.add_child(HSeparator.new())
+	var start := terminal_start_button(def)
+	start.pressed.connect(func() -> void: _skip = true)
+	layout.add_child(start)
+	return card
+
+
+static func terminal_start_button(def: MinigameDef) -> Button:
+	var button := Button.new()
+	button.text = "%s    %s" % [GameInput.key(GameInput.A), def.start_caption()]
+	button.focus_mode = Control.FOCUS_NONE
+	button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	button.custom_minimum_size.y = 58
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	button.add_theme_font_size_override("font_size", 24)
+	button.add_theme_color_override("font_color", Style.INK)
+	button.add_theme_color_override("font_hover_color", Style.BG)
+	button.add_theme_color_override("font_pressed_color", Style.BG)
+	button.add_theme_stylebox_override("normal", Style.flat(Style.SURFACE_2, 0, Style.INK_3, 18))
+	button.add_theme_stylebox_override("hover", Style.flat(Style.INK, 0, Color.TRANSPARENT, 18))
+	button.add_theme_stylebox_override("pressed", Style.flat(Style.INK_2, 0, Color.TRANSPARENT, 18))
+	return button
+
+func _queue_row(def: MinigameDef, slot: int) -> Control:
+	var selected := slot == index
+	var row := PanelContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.custom_minimum_size.y = 54
+	row.add_theme_stylebox_override("panel", Style.flat(Style.SURFACE_2 if selected else Style.SURFACE,
+			0, Style.INK_2 if selected else Style.INK_3, 12))
+	var content := HBoxContainer.new()
+	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	content.add_theme_constant_override("separation", 16)
+	row.add_child(content)
+	var color := Style.INK if selected else Style.INK_2
+	content.add_child(_queue_label("%02d" % (slot + 1), 18, color))
+	var name_label := _queue_label(def.owner_name(), 21, Style.INK if selected else Style.INK_2)
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	content.add_child(name_label)
+	var status := tr("К выполнению") if selected else (tr("Завершён") if slot < index else tr("Ожидает"))
+	content.add_child(_queue_label(status, 17, color))
+	return row
+
+
+func _queue_label(text: String, font_size: int, color: Color) -> Label:
+	var label := _label(text, font_size, color)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	return label
 
 
 func _card_base() -> Control:

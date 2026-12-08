@@ -26,6 +26,8 @@ static var glyphs := Glyphs.AUTO
 static var mouse_look := 0.5
 static var stick_look := 0.5
 static var palette: StringName = Style.PALETTE_IDS[0]
+static var dev_style := 0
+static var terminal_accent := Style.TERMINAL_DEFAULT_ACCENT
 ## Язык интерфейса (`Lang.IDS`); пустой до выбора на первом запуске, тогда игра на русском.
 static var language := ""
 
@@ -47,9 +49,11 @@ static func boot() -> void:
 		# Стиль разработки под автотестом: `--dev-style=terminal`; `--dark` включает тёмный
 		# режим сразу, для тестовых сцен без забега.
 		elif arg == "--dev-style=terminal":
-			Style.dev_style = 1
+			dev_style = 1
 		elif arg == "--dark":
 			Style.dark = true
+	Style.set_dev_style(dev_style)
+	Style.set_terminal_accent(terminal_accent)
 	apply()
 
 
@@ -70,8 +74,7 @@ static func ensure_buses() -> void:
 
 static func load_saved() -> void:
 	var cfg := ConfigFile.new()
-	if cfg.load(PATH) != OK:
-		return
+	cfg.load(PATH)
 	master = clampf(float(cfg.get_value("audio", "master", master)), 0.0, 1.0)
 	music = clampf(float(cfg.get_value("audio", "music", music)), 0.0, 1.0)
 	sfx = clampf(float(cfg.get_value("audio", "sfx", sfx)), 0.0, 1.0)
@@ -82,8 +85,31 @@ static func load_saved() -> void:
 	stick_look = clampf(float(cfg.get_value("input", "stick_look", stick_look)), 0.0, 1.0)
 	var pal := StringName(str(cfg.get_value("video", "palette", palette)))
 	palette = pal if Style.PALETTE_IDS.has(pal) else Style.PALETTE_IDS[0]
+	_load_development_theme(cfg)
 	var lang := str(cfg.get_value("general", "language", language))
 	language = lang if Lang.IDS.has(lang) else ""
+
+
+static func _load_development_theme(cfg: ConfigFile) -> void:
+	# Подхватываем прежний выбор из F1 один раз, до первого сохранения в настройках игры.
+	var legacy := ConfigFile.new()
+	if OS.is_debug_build():
+		legacy.load("user://debug.cfg")
+	var legacy_style: String = legacy.get_value("values", "Оболочка/Стиль разработки", "")
+	dev_style = clampi(int(cfg.get_value("video", "development_style", maxi(Style.DEV_STYLES.find(legacy_style), 0))), 0, 1)
+	var legacy_color: Variant = legacy.get_value("values", "Оболочка/Акцент терминала", Style.TERMINAL_DEFAULT_ACCENT)
+	var color: Variant = cfg.get_value("video", "terminal_accent", legacy_color)
+	terminal_accent = Color(color, 1.0) if color is Color else Style.TERMINAL_DEFAULT_ACCENT
+
+
+static func set_dev_style(value: int) -> void:
+	dev_style = value
+	Style.set_dev_style(value)
+
+
+static func set_terminal_accent(color: Color) -> void:
+	terminal_accent = Color(color, 1.0)
+	Style.set_terminal_accent(terminal_accent)
 
 
 static func save() -> void:
@@ -96,6 +122,8 @@ static func save() -> void:
 	cfg.set_value("video", "fullscreen", fullscreen)
 	cfg.set_value("video", "motion", motion)
 	cfg.set_value("video", "palette", String(palette))
+	cfg.set_value("video", "development_style", dev_style)
+	cfg.set_value("video", "terminal_accent", terminal_accent)
 	cfg.set_value("input", "glyphs", int(glyphs))
 	cfg.set_value("input", "mouse_look", mouse_look)
 	cfg.set_value("input", "stick_look", stick_look)

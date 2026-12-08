@@ -218,3 +218,87 @@ msgstr "%s\n\nminigame placeholder: A success, B fail"
 
 msgid "частота ← →   амплитуда ↑ ↓"
 msgstr "frequency ← →   amplitude ↑ ↓"
+
+msgid "РЕДАКТОР СПРАЙТОВ"
+msgstr "SPRITE EDITOR"
+
+msgid "Сравнение"
+msgstr "Compare"
+
+msgid "Заливка"
+msgstr "Fill"
+
+msgid "Отметь изменённый пиксель"
+msgstr "Mark the changed pixel"
+
+msgid "Залей сетку в один цвет"
+msgstr "Fill the grid with one color"
+
+msgid "Спрайт готов"
+msgstr "Sprite ready"
+
+msgid "ОБРАЗЕЦ"
+msgstr "REFERENCE"
+
+msgid "РАБОЧАЯ КОПИЯ"
+msgstr "WORKING COPY"
+
+msgid "ПРЕДПРОСМОТР"
+msgstr "PREVIEW"
+
+msgid "ПАЛИТРА"
+msgstr "PALETTE"
+
+msgid "КУРСОР"
+msgstr "CURSOR"
+
+msgid "ХОДЫ"
+msgstr "MOVES"
+
+msgid "Ходы закончились"
+msgstr "Out of moves"
+
+msgid "Ошибки"
+msgstr "Errors"
+
+msgid "Собери спрайт"
+msgstr "Build the sprite"
+
+msgid "Стрелки и ␣ отмечают отличие. Затем ↑ ↓ выбирают цвет, ␣ заливает сетку."
+msgstr "Use arrows and ␣ to mark the difference. Then use ↑ ↓ to pick a color and ␣ to fill."
+
+msgid "Очередь задач"
+msgstr "Task queue"
+
+msgid "К выполнению"
+msgstr "Up next"
+
+msgid "Завершён"
+msgstr "Completed"
+
+msgid "Ожидает"
+msgstr "Pending"
+
+msgid "Запустить сборку"
+msgstr "Run build"
+
+msgid "Запустить проверку"
+msgstr "Run test"
+
+msgid "Открыть файл"
+msgstr "Open file"
+
+msgid "Открыть изображение"
+msgstr "Open image"
+
+msgid "Запустить дорожку"
+msgstr "Play track"
+
+msgid "Начать замер"
+msgstr "Start profiling"
+
+msgid "Проверить управление"
+msgstr "Test controls"
+
+msgid "Проверить баланс"
+msgstr "Test balance"

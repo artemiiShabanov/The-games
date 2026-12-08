@@ -51,6 +51,7 @@ var _hold := false
 
 
 func _ready() -> void:
+	Debug.apply_minigame_test_style(self)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_rng.randomize()
@@ -74,6 +75,8 @@ func _ready() -> void:
 	add_child(pill)
 	_header = pill.get_child(0) as Label
 	_frame = CardFrame.new()
+	if Style.terminal():
+		_frame.use_terminal_window()
 	add_child(_frame)
 	queue = _build_queue(args)
 	await get_tree().process_frame
@@ -232,7 +235,12 @@ func _show_intro() -> void:
 	row.add_theme_constant_override("separation", 16)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(HintPill.for_inputs(def.inputs, def.mouse_hint))
-	row.add_child(HintPill.make(GameInput.hint(GameInput.A, "начать")))
+	if _frame.terminal_window:
+		var start := SprintRunner.terminal_start_button(def)
+		start.pressed.connect(_play)
+		row.add_child(start)
+	else:
+		row.add_child(HintPill.make(GameInput.hint(GameInput.A, "начать")))
 	row.add_child(HintPill.make("Esc закончить"))
 	card.add_child(HintPill.bottom_bar(row))
 	_set_view(card)
@@ -410,10 +418,14 @@ func _check(runs: Array) -> void:
 
 func _set_view(view: Control) -> void:
 	if _view != null and is_instance_valid(_view):
+		if _frame.terminal_window:
+			_view.hide()
 		_view.queue_free()
 	_view = view
 	view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_frame.content.add_child(view)
+	if _frame.shown and _frame.terminal_window:
+		_frame.terminal_refresh()
 
 
 func _card() -> Control:

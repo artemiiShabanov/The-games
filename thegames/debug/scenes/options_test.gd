@@ -55,6 +55,7 @@ func _check() -> void:
 	for k in Style.PALETTE_IDS.size() - 1:
 		screen.change(OptionsScreen.Row.PALETTE, 1)
 	_expect(Options.palette == pal and Style.FOCUS == focus, "палитры по кругу")
+	_check_terminal()
 	# Язык (2026-11-18): по кругу, перевод сразу; на русском английский файл не подмешивается.
 	var lang := Lang.current()
 	var changed := [0]
@@ -93,6 +94,29 @@ func _check() -> void:
 			"файл настроек под автотестом не тронут")
 	AutoTest.note("options: шины, громкость, тишина, движение, палитра, язык, подписи, обзор мышью и стиком, выгрузка статистики, закрытие")
 	AutoTest.fulfill("options checks")
+
+
+func _check_terminal() -> void:
+	var previous_style := Options.dev_style
+	var previous_color := Options.terminal_accent
+	screen.change(OptionsScreen.Row.TERMINAL, 1)
+	var panel := screen.get("_terminal_panel") as Control
+	var grid := panel.find_child("TerminalColors", true, false) as GridContainer
+	var unique := {}
+	for swatch: Button in grid.get_children():
+		unique[swatch.tooltip_text] = true
+	_expect(grid.columns == 10 and unique.size() == 100 and unique.has("#FFE3A7"), "сетка акцентов 10×10")
+	var swatch := grid.get_child(48) as Button
+	var color := Color(swatch.tooltip_text)
+	swatch.pressed.emit()
+	var toggle := panel.find_children("*", "CheckButton", true, false)[0] as CheckButton
+	toggle.button_pressed = true
+	_expect(Options.terminal_accent.to_html() == color.to_html() and Style.terminal_accent.to_html() == color.to_html(),
+			"выбор акцента терминала")
+	_expect(Options.dev_style == 1 and Style.dev_style == 1, "терминал включается из настроек")
+	screen.call("_close_terminal_options")
+	Options.set_terminal_accent(previous_color)
+	Options.set_dev_style(previous_style)
 
 
 func _expect(ok: bool, what: String) -> void:

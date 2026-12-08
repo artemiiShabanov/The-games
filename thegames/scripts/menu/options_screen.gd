@@ -22,12 +22,12 @@ const STEP := 0.1
 ## Зазор между строками (плейтест 2026-11-11: строки слипались; 2026-11-18 строка языка,
 ## строки ниже и зазоры меньше, чтобы карточка не легла на подсказки; 2026-11-20 строка
 ## статистики, ещё плотнее).
-const ROW_GAP := 10
+const ROW_GAP := 8
 
-enum Row { LANGUAGE, MASTER, MUSIC, SFX, FULLSCREEN, MOTION, PALETTE, GLYPHS, MOUSE_LOOK, STICK_LOOK, STATS, DONE }
+enum Row { LANGUAGE, MASTER, MUSIC, SFX, FULLSCREEN, MOTION, PALETTE, TERMINAL, GLYPHS, MOUSE_LOOK, STICK_LOOK, STATS, DONE }
 
 ## Строка языка на двух языках сразу: найдётся, даже если язык переключили случайно.
-const TITLES: Array[String] = ["Язык / Language", "Громкость", "Музыка", "Звуки", "Полный экран", "Анимация интерфейса", "Палитра", "Подписи клавиш",
+const TITLES: Array[String] = ["Язык / Language", "Громкость", "Музыка", "Звуки", "Полный экран", "Анимация интерфейса", "Палитра", "Терминал", "Подписи клавиш",
 		"Обзор мышью", "Обзор стиком", "Статистика мини-игр", "Готово"]
 ## Строки с полосой: громкости и чувствительность обзора.
 const BARS: Array[int] = [Row.MASTER, Row.MUSIC, Row.SFX, Row.MOUSE_LOOK, Row.STICK_LOOK]
@@ -35,6 +35,14 @@ const BARS: Array[int] = [Row.MASTER, Row.MUSIC, Row.SFX, Row.MOUSE_LOOK, Row.ST
 const CHIP := 20.0
 const CHIP_GAP := 6
 const CHIP_GROUP_GAP := 14.0
+const TERMINAL_COLOR_COLUMNS := 10
+## От красного до розового, затем нейтральные. Под пастельными и насыщенными два приглушённых ряда.
+const TERMINAL_HUES := [4.0, 39.0, 55.0, 95.0, 145.0, 180.0, 211.0, 258.0, 315.0]
+const TERMINAL_TONES := [
+	Vector2(0.18, 1.00), Vector2(0.28, 1.00), Vector2(0.38, 0.99), Vector2(0.49, 0.99),
+	Vector2(0.59, 0.98), Vector2(0.69, 0.97), Vector2(0.79, 0.96), Vector2(0.89, 0.95),
+	Vector2(0.46, 0.86), Vector2(0.66, 0.82),
+]
 
 var index := 0
 var _rows: Array[PanelContainer] = []
@@ -43,6 +51,8 @@ var _bars: Array[Control] = []
 var _fills: Array[ColorRect] = []
 var _lifts: Array[JellyLift] = []
 var _chips: Array[Panel] = []
+var _terminal_chip: Panel
+var _terminal_panel: Control
 ## Итог выгрузки статистики для подписи строки: пусто, пока не выгружали.
 var _stats_note := ""
 ## Полный путь последней выгрузки.
@@ -75,7 +85,7 @@ func _ready() -> void:
 	column.add_child(_spacer(8))
 	for i in TITLES.size():
 		column.add_child(_make_row(i))
-		if i == Row.SFX or i == Row.PALETTE or i == Row.STICK_LOOK:
+		if i == Row.SFX or i == Row.TERMINAL or i == Row.STICK_LOOK:
 			column.add_child(_spacer(8))
 	var hints := HBoxContainer.new()
 	hints.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -112,6 +122,9 @@ func change(row: int, dir: int) -> void:
 			Options.motion = not Options.motion
 		Row.PALETTE:
 			Options.cycle_palette(dir)
+		Row.TERMINAL:
+			_open_terminal_options()
+			return
 		Row.GLYPHS:
 			Options.glyphs = wrapi(int(Options.glyphs) + (dir if dir != 0 else 1), 0, Options.Glyphs.size()) as Options.Glyphs
 		Row.MOUSE_LOOK:
@@ -197,6 +210,8 @@ func _value_text(row: int) -> String:
 			return tr("полная") if Options.motion else tr("сокращённая")
 		Row.PALETTE:
 			return tr(Style.palette.title) if Style.palette != null else ""
+		Row.TERMINAL:
+			return _terminal_hex()
 		Row.GLYPHS:
 			return tr(Options.GLYPH_NAMES[Options.glyphs])
 		Row.MOUSE_LOOK, Row.STICK_LOOK:
@@ -209,6 +224,11 @@ func _value_text(row: int) -> String:
 # --- Ввод -------------------------------------------------------------------------------------
 
 func _input(event: InputEvent) -> void:
+	if _terminal_panel != null:
+		if event.is_action_pressed(&"ui_cancel") or GameInput.is_b(event):
+			_close_terminal_options()
+			get_viewport().set_input_as_handled()
+		return
 	var viewport := get_viewport()
 	if MouseUi.is_motion(event):
 		var over := _row_at(event)
@@ -220,7 +240,7 @@ func _input(event: InputEvent) -> void:
 	var w := MouseUi.wheel(event)
 	if w != 0:
 		var at := _row_at(event)
-		if at >= 0 and at != Row.DONE and at != Row.STATS:
+		if at >= 0 and at != Row.DONE and at != Row.STATS and at != Row.TERMINAL:
 			index = at
 			change(at, -w)
 		MouseUi.consume(viewport)
@@ -251,10 +271,10 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_pressed(GameInput.DOWN, true):
 		_move(1)
 	elif event.is_action_pressed(GameInput.LEFT, true):
-		if index != Row.STATS:
+		if index != Row.STATS and index != Row.TERMINAL:
 			change(index, -1)
 	elif event.is_action_pressed(GameInput.RIGHT, true):
-		if index != Row.STATS:
+		if index != Row.STATS and index != Row.TERMINAL:
 			change(index, 1)
 	elif GameInput.is_a(event) and not event.is_echo():
 		if index == Row.DONE:
@@ -282,6 +302,115 @@ func _row_at(event: InputEvent) -> int:
 
 
 # --- Построение ---------------------------------------------------------------------------------
+
+func _open_terminal_options() -> void:
+	var dim := ColorRect.new()
+	dim.color = Color(Style.BG, 0.87)
+	_terminal_panel = dim
+	add_child(dim)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var center := CenterContainer.new()
+	dim.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", Style.card(true))
+	center.add_child(panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 14)
+	panel.add_child(column)
+	var enabled := CheckButton.new()
+	enabled.text = tr("Терминал в разработке")
+	enabled.button_pressed = Options.dev_style == 1
+	enabled.toggled.connect(func(on: bool) -> void: Options.set_dev_style(int(on)))
+	column.add_child(enabled)
+	var header := HBoxContainer.new()
+	var title := _label(tr("Акцент терминала"), Style.FONT_BODY, Style.INK)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(title)
+	var hex := _label(_terminal_hex(), Style.FONT_BODY, Style.INK_2)
+	header.add_child(hex)
+	column.add_child(header)
+	var grid := GridContainer.new()
+	grid.name = "TerminalColors"
+	grid.columns = TERMINAL_COLOR_COLUMNS
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
+	column.add_child(grid)
+	var group := ButtonGroup.new()
+	var default_button: Button
+	for row in TERMINAL_TONES.size():
+		for col in TERMINAL_COLOR_COLUMNS:
+			var color := _terminal_color_at(row, col)
+			var button := _terminal_swatch(color, group)
+			if color.is_equal_approx(Style.TERMINAL_DEFAULT_ACCENT):
+				default_button = button
+			button.set_pressed_no_signal(color.is_equal_approx(Options.terminal_accent))
+			button.pressed.connect(func() -> void:
+				Options.set_terminal_accent(color)
+				hex.text = _terminal_hex())
+			grid.add_child(button)
+	var actions := HBoxContainer.new()
+	actions.add_theme_constant_override("separation", 16)
+	column.add_child(actions)
+	var reset := Button.new()
+	reset.text = tr("Цвет по умолчанию")
+	reset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	reset.pressed.connect(func() -> void:
+		default_button.set_pressed_no_signal(true)
+		Options.set_terminal_accent(Style.TERMINAL_DEFAULT_ACCENT)
+		hex.text = _terminal_hex())
+	actions.add_child(reset)
+	var done := Button.new()
+	done.text = tr("Готово")
+	done.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	done.pressed.connect(_close_terminal_options)
+	actions.add_child(done)
+	enabled.grab_focus()
+
+
+func _close_terminal_options() -> void:
+	_terminal_panel.hide()
+	_terminal_panel.queue_free()
+	_terminal_panel = null
+	_refresh()
+
+
+func _terminal_hex() -> String:
+	return "#" + Options.terminal_accent.to_html(false).to_upper()
+
+
+func _terminal_color_at(row: int, col: int) -> Color:
+	if row == 1 and col == 1:
+		return Style.TERMINAL_DEFAULT_ACCENT
+	if col == TERMINAL_HUES.size():
+		var value := 1.0 - 0.025 * row
+		return Color(value, value, value)
+	var tone: Vector2 = TERMINAL_TONES[row]
+	return Color.from_hsv(float(TERMINAL_HUES[col]) / 360.0, tone.x, tone.y)
+
+
+func _terminal_swatch(color: Color, group: ButtonGroup) -> Button:
+	var button := Button.new()
+	button.custom_minimum_size = Vector2(40, 35)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	button.tooltip_text = "#" + color.to_html(false).to_upper()
+	button.toggle_mode = true
+	button.button_group = group
+	var normal := Style.flat(color, 6, Color.TRANSPARENT, 0)
+	if color.get_luminance() > 0.86:
+		normal.set_border_width_all(1)
+		normal.border_color = Color(Style.INK_3, 0.7)
+	button.add_theme_stylebox_override("normal", normal)
+	button.add_theme_stylebox_override("hover", Style.flat(color.lightened(0.15), 6, Color.TRANSPARENT, 0))
+	var selected := Style.flat(color, 6, Color.TRANSPARENT, 0)
+	selected.set_border_width_all(4)
+	selected.border_color = Style.STUDIO_INK
+	button.add_theme_stylebox_override("pressed", selected)
+	button.add_theme_stylebox_override("hover_pressed", selected)
+	button.add_theme_stylebox_override("focus", Style.focus_ring(6))
+	return button
+
 
 func _make_row(i: int) -> PanelContainer:
 	var row := PanelContainer.new()
@@ -323,6 +452,11 @@ func _make_row(i: int) -> PanelContainer:
 			strip.add_child(chip)
 			_chips.append(chip)
 		h.add_child(strip)
+	elif i == Row.TERMINAL:
+		_terminal_chip = Panel.new()
+		_terminal_chip.custom_minimum_size = Vector2.ONE * CHIP
+		_terminal_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(_terminal_chip)
 	var value := _label("", Style.FONT_BODY, Style.INK_2)
 	value.custom_minimum_size = Vector2(180 if i != Row.DONE else 0, 0)
 	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -358,6 +492,7 @@ func _refresh() -> void:
 		colors.append(Style.accent(k))
 	for k in _chips.size():
 		_chips[k].add_theme_stylebox_override("panel", Style.flat(colors[k], 6, Color.TRANSPARENT, 0))
+	_terminal_chip.add_theme_stylebox_override("panel", Style.flat(Options.terminal_accent, 6, Style.INK_3, 0))
 
 
 func _label(text: String, font_size: int, color: Color) -> Label:

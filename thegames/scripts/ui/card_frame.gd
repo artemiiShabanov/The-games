@@ -6,8 +6,11 @@ extends PanelContainer
 ## сводит анимации к одному кадру. Содержимое кладётся в `content`, размер которого равен
 ## внутренней области карточки.
 
+const TERMINAL_REFRESH_SECONDS := 0.18
+
 var content: Control
 var shown := false
+var terminal_window := false
 ## Свой прямоугольник вместо экранного (#78: панель релиза на полэкрана справа).
 var rect_override := Rect2()
 ## Выезжать справа и уезжать вправо, а не снизу.
@@ -67,7 +70,37 @@ func _rect() -> Rect2:
 
 ## Внутренняя область этой карточки, без отступов подложки.
 func inner() -> Vector2:
-	return _rect().size - Vector2(2 * Style.PAD_CARD, 2 * Style.PAD_CARD)
+	var margin := 1 if terminal_window else Style.PAD_CARD
+	return _rect().size - Vector2.ONE * (margin * 2)
+
+
+## Вся карточка служит окном программы, включая прежние наружные поля.
+func use_terminal_window() -> void:
+	terminal_window = true
+	var panel := Style.flat(Style.BG, 0, Color.TRANSPARENT, 1)
+	panel.set_border_width_all(1)
+	add_theme_stylebox_override("panel", panel)
+
+
+## Новое окно сразу на месте, лёгкая подложка быстро растворяется.
+func terminal_refresh(sound := true) -> void:
+	if Debug.skip_cards:
+		return
+	if sound:
+		var cue := MiniSfx.terminal_load()
+		add_child(cue)
+		cue.finished.connect(cue.queue_free)
+		cue.play()
+	if not Options.motion:
+		return
+	var overlay := ColorRect.new()
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay.color = Color(Style.BG, 0.64)
+	content.add_child(overlay)
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var reveal := overlay.create_tween().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	reveal.tween_property(overlay, "modulate:a", 0.0, TERMINAL_REFRESH_SECONDS)
+	reveal.tween_callback(overlay.queue_free)
 
 
 func _hidden_pos(r: Rect2) -> Vector2:
@@ -82,6 +115,11 @@ func raise_card(sound := true) -> void:
 	size = r.size
 	visible = true
 	shown = true
+	if terminal_window:
+		position = r.position
+		terminal_refresh(sound)
+		await get_tree().process_frame
+		return
 	if sound:
 		ShellSounds.play(&"intro")
 	if Debug.skip_cards:
@@ -97,7 +135,7 @@ func raise_card(sound := true) -> void:
 ## Уехать вниз и скрыться.
 func drop_card() -> void:
 	shown = false
-	if Debug.skip_cards:
+	if Debug.skip_cards or terminal_window:
 		visible = false
 		await get_tree().process_frame
 		return

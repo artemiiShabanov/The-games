@@ -13,7 +13,7 @@ extends Node
 ##   Debug.add_choice(&"Демки", "Жанр", ["платформер", "гонки"], get_fn, set_fn)
 ##   Debug.watch("релиз", func() -> String: return str(release_index))
 
-enum Kind { ACTION, TOGGLE, NUMBER, CHOICE }
+enum Kind { ACTION, TOGGLE, NUMBER, CHOICE, COLOR }
 
 const SCENES_DIR := "res://debug/scenes/"
 const PLAYTEST_DIR := "debug/playtest/"
@@ -44,6 +44,9 @@ class Entry:
 	var step := 1.0
 	var options: Array = []
 	var persist := false
+	var default_color: Color
+	var draw_sample: Callable
+	var commit: Callable
 
 
 ## Пропускать карточки интро, результата и анимации студии.
@@ -162,6 +165,19 @@ func add_choice(section: StringName, label: String, options: Array, getter: Call
 	_add(section, e)
 
 
+func add_color(section: StringName, label: String, getter: Callable, setter: Callable,
+		default_color: Color, draw_sample: Callable, commit: Callable) -> void:
+	var e := Entry.new()
+	e.kind = Kind.COLOR
+	e.label = label
+	e.getter = getter
+	e.setter = setter
+	e.default_color = default_color
+	e.draw_sample = draw_sample
+	e.commit = commit
+	_add(section, e)
+
+
 ## Строка в оверлее F2: `label: getter()`.
 func watch(label: String, getter: Callable) -> void:
 	if active:
@@ -227,6 +243,19 @@ func run_test_scene(id: String) -> void:
 		return
 	close_menu()
 	get_tree().change_scene_to_file(path)
+
+
+## Стиль ручного плейтеста действует только пока открыта тестовая сцена.
+func apply_minigame_test_style(scene: Node) -> void:
+	if AutoTest.enabled and Style.dev_style != 1:
+		return
+	var previous_style := Style.dev_style
+	var was_dark := Style.dark
+	Style.set_dev_style(1)
+	Style.set_dark(true)
+	scene.tree_exited.connect(func() -> void:
+		Style.set_dark(was_dark)
+		Style.set_dev_style(previous_style), CONNECT_ONE_SHOT)
 
 
 ## Открыть меню, когда текущая сцена сменится и отработает `_ready` (для `--debug --scene`).
@@ -620,7 +649,37 @@ func _make_control(section: StringName, e: Entry) -> Control:
 			ob.add_theme_font_size_override("font_size", 22)
 			ob.item_selected.connect(func(i: int) -> void: _apply(section, e, e.options[i]))
 			return _labeled_row(e.label, ob, null)
+		Kind.COLOR:
+			return _color_control(section, e)
 	return Control.new()
+
+
+func _color_control(section: StringName, e: Entry) -> Control:
+	var picker := ColorPickerButton.new()
+	picker.edit_alpha = false
+	picker.color = e.getter.call()
+	picker.custom_minimum_size = Vector2(84, 36)
+	var reset := Button.new()
+	reset.text = "Сброс"  # i18n: skip
+	var row := _labeled_row(e.label, picker, reset)
+	var column := VBoxContainer.new()
+	column.add_child(row)
+	column.set_meta(&"focus_target", picker)
+	var sample := Control.new()
+	sample.custom_minimum_size.y = 96
+	sample.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sample.draw.connect(func() -> void: e.draw_sample.call(sample))
+	column.add_child(sample)
+	picker.color_changed.connect(func(color: Color) -> void:
+		e.setter.call(color)
+		sample.queue_redraw())
+	picker.popup_closed.connect(func() -> void: e.commit.call())
+	reset.pressed.connect(func() -> void:
+		picker.color = e.default_color
+		_apply(section, e, picker.color)
+		e.commit.call()
+		sample.queue_redraw())
+	return column
 
 
 func _labeled_row(text: String, ctl: Control, extra: Control) -> Control:

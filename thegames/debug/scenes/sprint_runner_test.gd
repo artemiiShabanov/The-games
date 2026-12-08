@@ -22,6 +22,7 @@ var _scores: Array[float] = []
 
 
 func _ready() -> void:
+	Debug.apply_minigame_test_style(self)
 	pool = MinigamePool.load_all()
 	tuning = MinigamePool.load_tuning()
 	catalog = BugCatalog.load_default()

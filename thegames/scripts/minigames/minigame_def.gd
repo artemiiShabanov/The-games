@@ -49,5 +49,24 @@ func owner_name() -> String:
 	return ""
 
 
+func start_caption() -> String:
+	if kind == Kind.TECH:
+		return tr("Запустить сборку")
+	if kind == Kind.GENRE:
+		return tr("Запустить проверку")
+	match aspect:
+		Game.Aspect.GRAPHICS:
+			return tr("Открыть файл") if id == &"graphics_workbench" else tr("Открыть изображение")
+		Game.Aspect.SOUND:
+			return tr("Запустить дорожку")
+		Game.Aspect.OPTIMIZATION:
+			return tr("Начать замер")
+		Game.Aspect.CONTROLS:
+			return tr("Проверить управление")
+		Game.Aspect.BALANCE:
+			return tr("Проверить баланс")
+	return tr("Начать")
+
+
 func _to_string() -> String:
 	return "%s (%s, %s)" % [verb, id, owner_name()]

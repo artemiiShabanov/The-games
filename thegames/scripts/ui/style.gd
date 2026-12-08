@@ -19,6 +19,7 @@ const DARK_BASE: Array[Color] = [Color("#151412"), Color("#23211E"), Color("#343
 ## чёрном, моноширинный шрифт, прямые углы с тонкой рамкой, без мармелада. `dev_style` выбирает
 ## его вместо тёмной базы; смысловые цвета и акценты свои, терминальные, палитра игрока в
 ## нём не участвует. Порядок цветов как в `LIGHT_BASE`, `_raw` и `_raw_accents`.
+const TERMINAL_DEFAULT_ACCENT := Color("#FFE3A7")
 const TERMINAL_BASE: Array[Color] = [Color("#030604"), Color("#070D08"), Color("#0F1F12"), Color("#6CFF8E"),
 		Color("#3BB25A"), Color("#1F6B34")]
 const TERMINAL_COLORS: Array[Color] = [Color("#4DE8E0"), Color("#6CFF8E"), Color("#B8FF6C"), Color("#FF5468"),
@@ -28,6 +29,7 @@ const TERMINAL_ACCENTS: Array[Color] = [Color("#FFB627"), Color("#4DE8E0"), Colo
 const DEV_STYLES: Array[String] = ["тёмный", "терминал"]  # i18n: skip
 ## Стиль разработки релиза: номер в `DEV_STYLES`.
 static var dev_style := 0
+static var terminal_accent := TERMINAL_DEFAULT_ACCENT
 ## Светлый фон оболочки вне зависимости от режима: пиксельная студия и дебаг-меню.
 const PAPER := Color("#F4F1EC")
 const STUDIO_INK := Color("#1E2A4A")
@@ -86,11 +88,38 @@ static func set_dark(on: bool) -> void:
 		return
 	dark = on
 	_apply()
+	_refresh_theme()
+
+
+static func _refresh_theme() -> void:
 	# Автолоад по имени узла, не по глобальному имени: в скриптах без автолоадов его нет.
 	var tree := Engine.get_main_loop() as SceneTree
 	var theme_node := tree.root.get_node_or_null(^"UiTheme") if tree != null else null
-	if theme_node != null and theme_node.is_node_ready():
+	if theme_node != null and theme_node.is_inside_tree() and theme_node.is_node_ready():
 		theme_node.call(&"apply")
+
+
+static func set_terminal_accent(color: Color) -> void:
+	color.a = 1.0
+	if color == terminal_accent:
+		return
+	terminal_accent = color
+	if terminal():
+		_apply()
+		_refresh_theme()
+
+
+## Вариант фосфора для оболочки. Цвета игровых фигур и предупреждений имеют свою палитру.
+static func terminal_base() -> Array[Color]:
+	if terminal_accent == TERMINAL_BASE[3]:
+		return TERMINAL_BASE
+	var colors: Array[Color] = []
+	for i in TERMINAL_BASE.size():
+		var base := TERMINAL_BASE[i]
+		var saturation := clampf(terminal_accent.s * base.s / TERMINAL_BASE[3].s, 0.0, 1.0)
+		var value := base.v if i < 3 else base.v * terminal_accent.v
+		colors.append(Color.from_hsv(terminal_accent.h, saturation, value))
+	return colors
 
 
 ## Идёт ли сейчас разработка в стиле «терминал».
@@ -118,7 +147,7 @@ static func _lit(c: Color) -> Color:
 
 ## Раскладывает базу режима и цвета палитры по токенам.
 static func _apply() -> void:
-	var base := (TERMINAL_BASE if dev_style == 1 else DARK_BASE) if dark else LIGHT_BASE
+	var base := (terminal_base() if dev_style == 1 else DARK_BASE) if dark else LIGHT_BASE
 	BG = base[0]
 	SURFACE = base[1]
 	SURFACE_SOLID = base[1]

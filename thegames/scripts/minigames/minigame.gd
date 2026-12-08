@@ -26,6 +26,8 @@ signal finished(score: float)
 signal menu_requested
 
 const TIMER_HEIGHT := 6.0
+const TERMINAL_TIMER_CELL := 17.0
+const TERMINAL_TIMER_GAP := 6.0
 const DANGER_SECONDS := 3.0
 const BOT_DELAY := 0.3
 ## Звуки мини-игр тише на 30 % (плейтест 2026-11-14, #131): каждый плеер, добавленный в
@@ -68,6 +70,7 @@ var _mistakes_seen: Dictionary[int, int] = {}
 var score := -1.0
 var _sfx: Dictionary[Vector2, AudioStreamPlayer] = {}
 var _timer_bar: ColorRect
+var _terminal_timer: Control
 var _pause_overlay: Control
 var _resume_button: PanelContainer
 var _menu_button: PanelContainer
@@ -433,6 +436,9 @@ func draw_mistakes(made: int, _limit := 0, row := 0, pops: Array[float] = []) ->
 		draw_line(p + Vector2(-d, d), p + Vector2(d, -d), c, 3.0, true)
 
 func _build_chrome() -> void:
+	if Style.terminal():
+		_build_terminal_timer()
+		return
 	_timer_bar = ColorRect.new()
 	_timer_bar.color = Style.accent(0)
 	_timer_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -444,6 +450,40 @@ func _build_chrome() -> void:
 	Jelly.attach(_timer_bar, TIMER_HEIGHT / 2.0, 10.0, false, 0.0, false)
 
 	add_child(HintPill.bottom_bar(HintPill.for_inputs(def.inputs, def.mouse_hint)))
+
+
+## Плашка принадлежит мини-игре, но рисуется в координатах экрана за карточкой спринта.
+func _build_terminal_timer() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	_terminal_timer = Control.new()
+	_terminal_timer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(_terminal_timer)
+	_terminal_timer.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	_terminal_timer.offset_top = -76
+	_terminal_timer.offset_bottom = -36
+	_terminal_timer.draw.connect(_draw_terminal_timer)
+
+
+func _draw_terminal_timer() -> void:
+	var count := maxi(1, ceili(time_limit))
+	var lit := clampi(ceili(time_left), 0, count)
+	var cell := minf(TERMINAL_TIMER_CELL, 680.0 / count)
+	var gap := minf(TERMINAL_TIMER_GAP, cell * 0.4)
+	var width := count * (cell + gap) - gap + 180.0
+	var panel := Rect2((_terminal_timer.size.x - width) / 2.0, 0, width, Style.PILL_HEIGHT)
+	var canvas := _terminal_timer.get_canvas_item()
+	Style.flat(Style.SURFACE, Style.R_PILL).draw(canvas, panel)
+	var font := Style.mono_font()
+	_terminal_timer.draw_string(font, panel.position + Vector2(18, 26), tr("ВРЕМЯ"),
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Style.INK_2)
+	_terminal_timer.draw_string(font, panel.end - Vector2(56, 13), "%02d" % lit,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Style.INK)
+	var active := Style.DANGER if time_left <= DANGER_SECONDS else Style.INK
+	var start := panel.position + Vector2(92, (panel.size.y - cell) / 2.0)
+	for i in count:
+		var rect := Rect2(start + Vector2(i * (cell + gap), 0), Vector2.ONE * cell)
+		_terminal_timer.draw_rect(rect, active if i < lit else Style.INK_3, i < lit)
 
 
 ## Карточка паузы поверх поля: глагол, правила, пилюля ввода, кнопка «Продолжить».
@@ -532,6 +572,8 @@ func _pause_label(text: String, font_size: int, color: Color) -> Label:
 
 
 func _update_timer_bar() -> void:
+	if _terminal_timer != null:
+		_terminal_timer.queue_redraw()
 	if _timer_bar == null:
 		return
 	var frac := time_left / time_limit if time_limit > 0.0 else 0.0

@@ -242,3 +242,15 @@ msgstr "A game by Artemii Shabanov"
 
 msgid "Создана с помощью искусственного интеллекта"
 msgstr "Made with artificial intelligence"
+
+msgid "Терминал"
+msgstr "Terminal"
+
+msgid "Терминал в разработке"
+msgstr "Terminal during development"
+
+msgid "Акцент терминала"
+msgstr "Terminal accent"
+
+msgid "Цвет по умолчанию"
+msgstr "Default color"
