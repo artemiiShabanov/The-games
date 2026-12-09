@@ -19,7 +19,14 @@ static func load_all() -> Array[MinigameDef]:
 
 ## Прототипы мини-игр из `proto/`; папки может не быть.
 static func load_protos() -> Array[MinigameDef]:
-	return _load_dir(PROTO_DIR) if DirAccess.dir_exists_absolute(PROTO_DIR) else ([] as Array[MinigameDef])
+	var entries := load_workbenches()
+	if DirAccess.dir_exists_absolute(PROTO_DIR):
+		entries.append_array(_load_dir(PROTO_DIR))
+	return entries
+
+
+static func load_workbenches() -> Array[MinigameDef]:
+	return _load_dir("res://resources/minigames/workbenches/")
 
 
 static func _load_dir(path: String) -> Array[MinigameDef]:

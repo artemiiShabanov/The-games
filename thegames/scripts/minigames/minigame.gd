@@ -29,6 +29,7 @@ const TIMER_HEIGHT := 6.0
 const TERMINAL_TIMER_CELL := 17.0
 const TERMINAL_TIMER_GAP := 6.0
 const DANGER_SECONDS := 3.0
+const PERFECT_SECONDS := 0.68
 const BOT_DELAY := 0.3
 ## Звуки мини-игр тише на 30 % (плейтест 2026-11-14, #131): каждый плеер, добавленный в
 ## мини-игру, приглушается на столько децибел.
@@ -125,7 +126,48 @@ func finish_score(s: float) -> void:
 	score = clampf(s, 0.0, 1.0)
 	_release_mouse()
 	_on_finish(score >= 0.5)
+	if is_equal_approx(score, 1.0) and mistakes == 0 and not Debug.skip_cards:
+		await _perfect_feedback()
 	finished.emit(score)
+
+
+## Общий финал мини-игр с полным счётом и явно учтённым нулём ошибок.
+func _perfect_feedback() -> void:
+	var overlay := Control.new()
+	overlay.name = "PerfectFeedback"
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(overlay)
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var progress := [0.0]
+	overlay.draw.connect(func() -> void: _draw_perfect(overlay, progress[0]))
+	sfx(MiniSfx.Kind.WIN, 468.0, 1.0, -6.0)
+	var effect := overlay.create_tween()
+	effect.tween_method(func(value: float) -> void:
+		progress[0] = value
+		overlay.queue_redraw(), 0.0, 1.0, PERFECT_SECONDS)
+	await effect.finished
+	overlay.queue_free()
+
+
+func _draw_perfect(overlay: Control, progress: float) -> void:
+	var center := overlay.size / 2.0
+	var ink := Style.SUCCESS
+	if Options.motion:
+		var spread := 1.0 - pow(1.0 - progress, 3.0)
+		for i in 22:
+			var direction := Vector2.from_angle(i * TAU / 22.0)
+			var distance := 66.0 + spread * (64.0 + float(i % 5) * 21.0)
+			var pos := center + direction * Vector2(distance * 1.85, distance)
+			var pixel := Vector2.ONE * (5.0 + (i % 3) * 3.0)
+			overlay.draw_rect(Rect2(pos - pixel / 2.0, pixel), Color(ink, 1.0 - progress))
+	var badge := Rect2(center - Vector2(214, 47), Vector2(428, 94))
+	Style.flat(Style.SURFACE_SOLID, Style.R_CARD, ink, 0).draw(overlay.get_canvas_item(), badge)
+	var title := tr("Без ошибок")
+	var font := Style.mono_font() if Style.terminal() else get_theme_default_font()
+	var width := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x
+	var at := center + Vector2(-width / 2.0 - 20.0, 0.0)
+	overlay.draw_polyline(PackedVector2Array([at + Vector2(0, 2), at + Vector2(8, 10), at + Vector2(22, -9)]), ink, 4.0, true)
+	overlay.draw_string(font, at + Vector2(39, 12), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, ink)
 
 
 ## Точка или кружок поля: в терминале (проба 2026-12-07) квадрат того же охвата. Мини-игры
@@ -275,13 +317,14 @@ func _process(delta: float) -> void:
 	if not running:
 		return
 	elapsed += delta
-	time_left = maxf(time_left - delta, 0.0)
+	if _countdown_active():
+		time_left = maxf(time_left - delta, 0.0)
 	_update_timer_bar()
 	if AutoTest.bot_active() and _bot_step(delta):
 		return
 	_on_tick(delta)
-	if running and time_left <= 0.0:
-		finish_score(_score())
+	if running and _countdown_active() and time_left <= 0.0:
+		_on_time_limit_reached()
 
 
 # --- Переопределяемое -----------------------------------------------------------------------
@@ -293,6 +336,14 @@ func _on_start() -> void:
 
 func _on_tick(_delta: float) -> void:
 	pass
+
+
+func _countdown_active() -> bool:
+	return true
+
+
+func _on_time_limit_reached() -> void:
+	finish_score(_score())
 
 
 ## Счётчики сыгранного одной строкой (промахи, ошибки, сделано): пишутся в оценку мини-игр.

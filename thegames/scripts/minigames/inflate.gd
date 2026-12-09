@@ -67,7 +67,14 @@ var _pop_sfx: AudioStreamPlayer
 var _low_sfx: AudioStreamPlayer
 
 
+const ArcadeDepth := preload("res://scripts/minigames/arcade_depth.gd")
+var _stage: ArcadeDepth
+
+
 func _on_start() -> void:
+	if Style.terminal():
+		_stage = ArcadeDepth.new()
+		_stage.setup(self)
 	speed = clampf(def.param(&"speed", t, 120.0), 60.0, 320.0)
 	reach = clampf(def.param(&"reach", t, 70.0), 20.0, 190.0)
 	show = clampf(def.param(&"show", t, 0.35), 0.0, 1.0)
@@ -232,6 +239,19 @@ func _draw() -> void:
 	# После итога метка показывается снова: видно, насколько ошибся.
 	if rest > 0.0:
 		draw_arc(center, mark, 0.0, TAU, 48, Color(Style.SUCCESS if _last_ok else Style.DANGER, 0.7), 5.0, true)
+	if _stage:
+		_stage.begin_frame()
+		if _popped and rest > 0:
+			_draw_end(center)
+		else:
+			var color := Style.accent(balloon%2)
+			_stage.orb(center,radius,color,age*0.28)
+			var knot := center+Vector2.DOWN*radius
+			_stage.plate(Rect2(knot-Vector2(7,0),Vector2(14,9)),color,5,0)
+			draw_line(knot+Vector2.DOWN*10,knot+Vector2(sin(age*3)*10,64),Style.INK_2,2)
+		_stage.end_frame()
+		_draw_dots()
+		return
 	if _popped and rest > 0.0:
 		_draw_end(center)
 	else:

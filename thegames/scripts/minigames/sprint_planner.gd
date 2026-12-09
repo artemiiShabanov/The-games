@@ -8,6 +8,25 @@ extends RefCounted
 ## стоит `avoid_first`, если есть чем заменить.
 
 
+static func release_plan(pool: Array[MinigameDef], rng: RandomNumberGenerator, avoid_first: StringName = &"") -> SprintPlan:
+	var result := SprintPlan.new()
+	result.defs = MinigamePool.load_workbenches()
+	_shuffle(result.defs, rng)
+	var tests: Array[MinigameDef] = []
+	for d in pool:
+		if d.kind != MinigameDef.Kind.ASPECT and d.scene != null and d.id not in [&"lights_out", &"mash"]:
+			tests.append(d)
+	_shuffle(tests, rng)
+	result.manual_slot = rng.randi_range(0, 2)
+	if result.manual_slot == 0 and tests[0].id == avoid_first:
+		result.manual_slot = 1
+	elif result.manual_slot != 0 and result.defs[0].id == avoid_first:
+		result.defs.reverse()
+	result.defs.insert(result.manual_slot, tests[0])
+	result.defs.append(tests[1])
+	return result
+
+
 static func plan(n: int, genre: Game.Genre, tech: Game.Tech, pool: Array[MinigameDef],
 		tuning: SprintTuning, rng: RandomNumberGenerator, avoid_first: StringName = &"") -> SprintPlan:
 	var result := SprintPlan.new()

@@ -115,7 +115,7 @@ func _same_set(a: Array[Game.Aspect], b: Array) -> bool:
 
 
 func _run_checks() -> void:
-	_expect(pool.size() == 20, "в пуле %d мини-игр, не 20" % pool.size())
+	_expect(pool.size() == 22, "в пуле %d мини-игр, не 22" % pool.size())
 	_expect(tuning != null and tuning.genre_weights.size() == 5 and tuning.tech_weights.size() == 5,
 			"тюнинг весов неполный")
 	var order := tuning.aspects_by_weight(Game.Genre.PLATFORMER, Game.Tech.BIT8)
@@ -165,4 +165,22 @@ func _run_checks() -> void:
 	var ptiny := _plan(6, 1, tiny)
 	_expect(ptiny.size() == 2, "пул из двух мини-игр должен дать 2 спринта, дал %d" % ptiny.size())
 
+	var rng := RandomNumberGenerator.new()
+	var positions := {}
+	var manual_games := {}
+	var arcade_games := {}
+	for seed_ in 256:
+		rng.seed = seed_
+		var release := SprintPlanner.release_plan(pool,rng)
+		_expect(release.size() == 7 and SprintPlanner.aspects_in(release).size() == 5, "состав очереди")
+		_expect(release.manual_slot in [0,1,2] and release.is_arcade(6), "позиции событий")
+		_expect(release.defs[release.manual_slot].kind != MinigameDef.Kind.ASPECT and release.defs[6].kind != MinigameDef.Kind.ASPECT and release.defs[6] != release.defs[release.manual_slot], "две разные задачи")
+		_expect(not release.ids().has(&"lights_out") and not release.ids().has(&"mash"), "исключённые игры попали в очередь")
+		positions[release.manual_slot] = true
+		manual_games[release.defs[release.manual_slot].id] = true
+		arcade_games[release.defs[6].id] = true
+	var expected := [&"runner", &"rings", &"pairs", &"stack", &"doorway", &"inflate", &"mole", &"putt", &"walk_rig", &"puzzle_cut"]
+	for games: Dictionary in [manual_games, arcade_games]:
+		_expect(games.size() == expected.size() and games.has_all(expected), "состав десятки: %s" % [games.keys()])
+	_expect(positions.size() == 3, "все три позиции ручного прогона")
 	AutoTest.note("sprint plan checks done")

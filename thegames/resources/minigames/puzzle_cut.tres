@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="MinigameDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/minigames/minigame_def.gd" id="1_i4prp"]
+[ext_resource type="PackedScene" path="res://scenes/minigames/puzzle_cut.tscn" id="2_mole"]
+
+[sub_resource type="Curve" id="speed"]
+_limits = [1, 2, 0, 1]
+_data = [Vector2(0, 1.15), 0.0, 0.0, 0, 0, Vector2(1, 1.45), 0.0, 0.0, 0, 0]
+point_count = 2
+
+[sub_resource type="Curve" id="verdict"]
+_limits = [2, 4, 0, 1]
+_data = [Vector2(0, 2.9), 0.0, 0.0, 0, 0, Vector2(1, 2.9), 0.0, 0.0, 0, 0]
+point_count = 2
+
+[resource]
+script = ExtResource("1_i4prp")
+id = &"puzzle_cut"
+kind = 2
+genre = 2
+verb = "Раздели"
+hint = "Раздели три пластины на равные площади. Веди курсор по краю и отмечай концы разреза."
+time_seconds = 35.0
+scene = ExtResource("2_mole")
+inputs = Array[StringName]([&"move_left", &"move_right", &"move_up", &"move_down", &"action_a", &"action_b"])
+params = Dictionary[StringName, Curve]({&"cursor_speed": SubResource("speed"), &"weigh_time": SubResource("verdict")})

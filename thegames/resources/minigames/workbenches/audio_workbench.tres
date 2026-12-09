@@ -1,0 +1,65 @@
+[gd_resource type="Resource" script_class="MinigameDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/minigames/minigame_def.gd" id="1_def"]
+[ext_resource type="PackedScene" path="res://scenes/minigames/audio_workbench.tscn" id="2_scene"]
+
+[sub_resource type="Curve" id="Curve_bpm"]
+_limits = [60, 160, 0.0, 1.0]
+_data = [Vector2(0, 100), 0.0, 0.0, 1, 1, Vector2(1, 132), 0.0, 0.0, 1, 1]
+point_count = 2
+
+[sub_resource type="Curve" id="Curve_hit_step"]
+_data = [Vector2(0, 0.126), 0.0, 0.0, 1, 1, Vector2(1, 0.088), 0.0, 0.0, 1, 1]
+point_count = 2
+
+[sub_resource type="Curve" id="Curve_axes"]
+_data = [Vector2(0, 0), 0.0, 0.0, 1, 1, Vector2(1, 1), 0.0, 0.0, 1, 1]
+point_count = 2
+
+[sub_resource type="Curve" id="Curve_notes"]
+_limits = [16, 22, 0.0, 1.0]
+_data = [Vector2(0, 16), 0.0, 0.0, 1, 1, Vector2(1, 22), 0.0, 0.0, 1, 1]
+point_count = 2
+
+[sub_resource type="Curve" id="Curve_offbeat"]
+_data = [Vector2(0, 0), 0.0, 0.0, 1, 1, Vector2(1, 0.45), 0.0, 0.0, 1, 1]
+point_count = 2
+
+[sub_resource type="Curve" id="Curve_tune_share"]
+_data = [Vector2(0, 0.53), 0.0, 0.0, 1, 1, Vector2(1, 0.53), 0.0, 0.0, 1, 1]
+point_count = 2
+
+[sub_resource type="Curve" id="Curve_coarse_speed"]
+_limits = [0, 4, 0.0, 1.0]
+_data = [Vector2(0, 2.8), 0.0, 0.0, 1, 1, Vector2(1, 2.8), 0.0, 0.0, 1, 1]
+point_count = 2
+
+[sub_resource type="Curve" id="Curve_fine_step"]
+_data = [Vector2(0, 0.125), 0.0, 0.0, 1, 1, Vector2(1, 0.125), 0.0, 0.0, 1, 1]
+point_count = 2
+
+[sub_resource type="Curve" id="Curve_zoom_threshold"]
+_data = [Vector2(0, 0.95), 0.0, 0.0, 1, 1, Vector2(1, 0.95), 0.0, 0.0, 1, 1]
+point_count = 2
+
+[resource]
+script = ExtResource("1_def")
+id = &"audio_workbench"
+aspect = 1
+verb = "Запиши дорожку"
+hint = "Пробел — A/B. Держи стрелки до зума, затем нажимай по одной. При записи жми ← ↓ → в такт."
+mouse_hint = "клик по A/B, ручкам и дорожкам"
+time_seconds = 34.0
+scene = ExtResource("2_scene")
+inputs = Array[StringName]([&"action_a", &"move_left", &"move_right", &"move_up", &"move_down"])
+params = Dictionary[StringName, Curve]({
+&"bpm": SubResource("Curve_bpm"),
+&"coarse_speed": SubResource("Curve_coarse_speed"),
+&"fine_step": SubResource("Curve_fine_step"),
+&"zoom_threshold": SubResource("Curve_zoom_threshold"),
+&"hit_step": SubResource("Curve_hit_step"),
+&"notes": SubResource("Curve_notes"),
+&"offbeat": SubResource("Curve_offbeat"),
+&"tune_share": SubResource("Curve_tune_share"),
+&"two_axes": SubResource("Curve_axes")
+})

@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="MinigameDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/minigames/minigame_def.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/minigames/arm_workbench.tscn" id="2"]
+
+[sub_resource type="Curve" id="length"]
+_limits = [0, 14, 0.0, 1.0]
+_data = [Vector2(0, 4), 0.0, 0.0, 1, 1, Vector2(1, 5), 0.0, 0.0, 1, 1]
+point_count = 2
+
+[resource]
+script = ExtResource("1")
+id = &"arm_workbench"
+aspect = 2
+verb = "Настрой манипулятор"
+hint = "Повтори три серии и разложи по одной фигуре в коробку. Зачёркнутая фигура запрещена."
+mouse_hint = "нажимай кнопки пульта"
+time_seconds = 60.0
+scene = ExtResource("2")
+inputs = Array[StringName]([&"move_left", &"move_up", &"move_down", &"move_right", &"action_a"])
+params = Dictionary[StringName, Curve]({&"length": SubResource("length")})

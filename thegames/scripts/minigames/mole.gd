@@ -16,6 +16,9 @@ extends Minigame
 ## цвета кружка и расходится кругом, кружок сплющивается обратно в лунку. Упущенный сереет в
 ## `ink-3` и тонет. Молоток в центре делает выпад в сторону стрелки; промах трясёт его серым.
 
+const ArcadeDepth := preload("res://scripts/minigames/arcade_depth.gd")
+var _stage: ArcadeDepth
+
 enum State { EMPTY, UP, HIT, MISSED }
 
 ## Направления лунок и стрелки к ним, по часовой от верхней.
@@ -93,6 +96,9 @@ var _splash := SplashFx.new()
 
 
 func _on_start() -> void:
+	if Style.terminal():
+		_stage = ArcadeDepth.new()
+		_stage.setup(self)
 	interval = def.param(&"interval", t, 1.0)
 	up_seconds = def.param(&"up", t, 1.2)
 	stun_seconds = def.param(&"stun", t, 0.3)
@@ -357,6 +363,9 @@ func _mole_color(i: int) -> Color:
 func _draw() -> void:
 	if def == null or _moles.is_empty():
 		return
+	if _stage:
+		_draw_terminal()
+		return
 	var jelly := Jelly.on()
 	for i in HOLES:
 		var p := _hole_pos(i)
@@ -401,3 +410,39 @@ func _draw_slots() -> void:
 	for sp in _slots:
 		pops.append(sp.value)
 	draw_mistakes(missed + whiffs, 0, 0, pops)
+
+func _draw_terminal() -> void:
+	_stage.begin_frame()
+	for i in HOLES:
+		var at := _hole_pos(i)
+		var direction := DIRS[i]
+		var side := direction.orthogonal()
+		var rim := Style.INK_2
+		if is_up(i):
+			rim = Style.INK
+		elif state[i] == State.HIT:
+			rim = Style.SUCCESS
+		_stage.arc_band(at,HOLE_R-7,14,0,TAU,rim,15)
+		var scale_factor := _mole_scale(i)
+		if scale_factor > 0.02:
+			_stage.orb(at+Vector2.UP*10*scale_factor,MOLE_R*scale_factor,
+					_mole_color(i),state_time[i]*2)
+		if state[i] == State.HIT:
+			var progress := clampf(state_time[i]/HIT_SECONDS,0,1)
+			for j in 10:
+				var pos := at+Vector2.from_angle(j*TAU/10)*(35+65*progress)
+				draw_rect(Rect2(pos,Vector2.ONE*(8-4*progress)),Color(Style.INK,1-progress))
+		var tick := at+direction*(HOLE_R+18)
+		draw_polyline(PackedVector2Array([tick-side*9,tick+direction*8,tick+side*9]),Style.INK_2,2,true)
+
+	var head := _hammer_pos()
+	if _jab > 0:
+		head += _jab_dir*_reach()*0.32*sin(PI*(1-_jab/JAB_SECONDS))
+	var face := PackedVector2Array()
+	for i in 8:
+		face.append(head+Vector2.from_angle(TAU*(i+0.5)/8)*HAMMER_R)
+	_stage.prism(face,Style.INK_3 if stun > 0 else Style.INK,19,84)
+	_stage.end_frame()
+	draw_string(Style.mono_font(),head+Vector2(-HAMMER_R,12),str(hits),
+			HORIZONTAL_ALIGNMENT_CENTER,HAMMER_R*2,36,Style.BG)
+	_draw_slots()

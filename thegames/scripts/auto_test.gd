@@ -50,7 +50,8 @@ func _ready() -> void:
 		"lose":
 			bot_mode = BotMode.LOSE
 	# Прогоны молчат: звук в автотесте только мешает за соседним столом.
-	AudioServer.set_bus_mute(0, true)
+	if Engine.get_write_movie_path().is_empty():
+		AudioServer.set_bus_mute(0, true)
 	hands = float(str(args.get("hands", "-1")))
 	frames_left = int(args.get("frames", str(DEFAULT_FRAMES)))
 	screenshot_path = str(args.get("screenshot", ""))

@@ -53,7 +53,7 @@ func start_caption() -> String:
 	if kind == Kind.TECH:
 		return tr("Запустить сборку")
 	if kind == Kind.GENRE:
-		return tr("Запустить проверку")
+		return tr("Проверить участок") if id == &"runner" else tr("Запустить проверку")
 	match aspect:
 		Game.Aspect.GRAPHICS:
 			return tr("Открыть файл") if id == &"graphics_workbench" else tr("Открыть изображение")

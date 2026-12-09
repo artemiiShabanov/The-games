@@ -1,0 +1,57 @@
+[gd_resource type="Resource" script_class="MinigameDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/minigames/minigame_def.gd" id="1_33w65"]
+[ext_resource type="PackedScene" path="res://scenes/minigames/walk_rig.tscn" id="2_putt"]
+
+[sub_resource type="Curve" id="Curve_period"]
+_limits = [0.7, 1, 0, 1]
+_data = [Vector2(0, 0.95), 0.0, 0.0, 0, 0, Vector2(1, 0.77), 0.0, 0.0, 0, 0]
+point_count = 2
+
+[sub_resource type="Curve" id="Curve_distance"]
+_limits = [10, 25, 0, 1]
+_data = [Vector2(0, 18.75), 0.0, 0.0, 0, 0, Vector2(1, 25), 0.0, 0.0, 0, 0]
+point_count = 2
+
+[sub_resource type="Curve" id="Curve_recovery"]
+_limits = [1, 2, 0, 1]
+_data = [Vector2(0, 1.45), 0.0, 0.0, 0, 0, Vector2(1, 1.45), 0.0, 0.0, 0, 0]
+point_count = 2
+
+[sub_resource type="Curve" id="Curve_limp"]
+_data = [Vector2(0, 0.13), 0.0, 0.0, 0, 0, Vector2(1, 0.19), 0.0, 0.0, 0, 0]
+point_count = 2
+
+[sub_resource type="Curve" id="Curve_tip"]
+_data = [Vector2(0, 0.76), 0.0, 0.0, 0, 0, Vector2(1, 0.65), 0.0, 0.0, 0, 0]
+point_count = 2
+
+[sub_resource type="Curve" id="Curve_stride_scale"]
+_limits = [1, 2, 0, 1]
+_data = [Vector2(0, 1.45), 0.0, 0.0, 0, 0, Vector2(1, 1.45), 0.0, 0.0, 0, 0]
+point_count = 2
+
+[sub_resource type="Curve" id="Curve_rear_catch"]
+_data = [Vector2(0, 0.38), 0.0, 0.0, 0, 0, Vector2(1, 0.38), 0.0, 0.0, 0, 0]
+point_count = 2
+
+[resource]
+script = ExtResource("1_33w65")
+id = &"walk_rig"
+kind = 2
+genre = 3
+verb = "Шагай"
+hint = "Нажми пробел, когда нога выйдет вперёд. Дойди до финиша."
+mouse_hint = "клик — поставить стопу"
+time_seconds = 34.375
+scene = ExtResource("2_putt")
+inputs = Array[StringName]([&"action_a"])
+params = Dictionary[StringName, Curve]({
+&"stride_scale": SubResource("Curve_stride_scale"),
+&"limp": SubResource("Curve_limp"),
+&"rear_catch_window": SubResource("Curve_rear_catch"),
+&"tip": SubResource("Curve_tip"),
+&"period": SubResource("Curve_period"),
+&"distance": SubResource("Curve_distance"),
+&"recovery": SubResource("Curve_recovery")
+})

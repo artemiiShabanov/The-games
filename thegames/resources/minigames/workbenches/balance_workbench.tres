@@ -1,0 +1,23 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/minigames/balance_workbench_def.gd" id="1_balance"]
+[ext_resource type="PackedScene" path="res://scenes/minigames/balance_workbench.tscn" id="2_scene"]
+
+[resource]
+script = ExtResource("1_balance")
+id = &"balance_workbench"
+aspect = 4
+verb = "Собери цепочку"
+hint = "← → выбирают карту, ↑ закрепляет, ↓ открепляет. Пробел играет карту, R поворачивает, Ctrl меняет руку."
+mouse_hint = "клик по карте играет её · правый клик поворачивает"
+time_seconds = 50.0
+scene = ExtResource("2_scene")
+inputs = Array[StringName]([&"move_left", &"move_right", &"move_up", &"move_down", &"action_a", &"action_b"])
+cards = Array[Vector4i]([Vector4i(6, 0, 1, 1), Vector4i(8, 0, 1, 1), Vector4i(6, 1, 1, 1), Vector4i(9, 1, 1, 1), Vector4i(8, 2, 1, 1), Vector4i(9, 2, 1, 1), Vector4i(3, 0, 2, 1), Vector4i(2, 1, 2, 1), Vector4i(-3, 2, 2, 1), Vector4i(-4, 0, 2, 1), Vector4i(12, 0, 1, 2), Vector4i(6, 0, 2, 2), Vector4i(12, 1, 1, 2), Vector4i(12, 2, 1, 2), Vector4i(-4, 1, 2, 2), Vector4i(5, 2, 2, 2), Vector4i(14, 0, 1, 3), Vector4i(16, 1, 1, 3), Vector4i(-6, 2, 3, 3), Vector4i(-5, 0, 3, 3), Vector4i(9, 1, 2, 3)])
+opening_hand = 4
+suit_percent = 160
+value_percent = 200
+redraw_seconds = 2.0
+review_seconds = 1.35
+thresholds = PackedInt32Array(48, 96, 156, 224)
+hard_thresholds = PackedInt32Array(56, 114, 185, 265)

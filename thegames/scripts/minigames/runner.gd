@@ -59,6 +59,13 @@ var safe_left := 0.0
 var air_time := 0.0
 var land_time := 1.0
 var reached := false
+var _review := false
+var _review_until := 0.0
+var _arcs: Array[PackedVector2Array] = []
+var _paths: Array[PackedVector2Array] = []
+var _impact_points := PackedVector2Array()
+var _landing_x := 0.0
+var _trail_end := -10.0
 var _jump_sound: AudioStreamPlayer
 var _fall_sound: AudioStreamPlayer
 var _finish_sound: AudioStreamPlayer
@@ -66,7 +73,15 @@ var _finish_sound: AudioStreamPlayer
 var jelly: RunnerJelly
 
 
+const ArcadeDepth := preload("res://scripts/minigames/arcade_depth.gd")
+var _stage: ArcadeDepth
+
+
 func _on_start() -> void:
+	if Style.terminal():
+		_stage = ArcadeDepth.new()
+		_stage.setup(self)
+		_paths.append(PackedVector2Array([Vector2.ZERO]))
 	speed = def.param(&"speed", t, 420.0)
 	gap = def.param(&"gap", t, 480.0)
 	combo_share = def.param(&"combo_share", t, 0.0)
@@ -160,17 +175,23 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _jump() -> void:
-	if not grounded or fall_left > 0.0 or reached:
+	if not grounded or fall_left > 0.0 or reached or _review:
 		return
 	var airtime := JUMP_DISTANCE / speed
 	vel_y = -4.0 * JUMP_HEIGHT / airtime
 	grounded = false
 	air_time = 0.0
+	if Style.terminal():
+		_arcs.append(PackedVector2Array([Vector2(world_x, dot_y)]))
 	_jump_sound.play()
 	jelly.jump(world_x)
 
 
 func _on_tick(delta: float) -> void:
+	if _review:
+		if elapsed >= _review_until:
+			finish_score(_score())
+		return
 	safe_left = maxf(safe_left - delta, 0.0)
 	land_time += delta
 	if reached:
@@ -196,13 +217,22 @@ func _on_tick(delta: float) -> void:
 			vel_y = 0.0
 			grounded = true
 			land_time = 0.0
+			_landing_x = world_x
+			_trail_end = elapsed
+		if Style.terminal() and not _arcs.is_empty():
+			var points := _arcs[-1]
+			if grounded or world_x - points[-1].x >= 9:
+				points.append(Vector2(world_x,dot_y))
+				_arcs[-1] = points
+	if _stage:
+		_paths[-1].append(Vector2(minf(world_x,track_length),dot_y))
 	if safe_left <= 0.0:
 		_check_collisions()
 	if world_x >= track_length:
 		reached = true
 		_finish_sound.play()
 		jelly.finish()
-		finish_score(_score())
+		_on_time_limit_reached()
 	queue_redraw()
 
 
@@ -210,6 +240,19 @@ func _on_tick(delta: float) -> void:
 ## Итог для сцены оценки мини-игр (`minigame_rating_test`).
 func summary() -> String:
 	return "дорожка %.0f %%, падений %d" % [100.0 * clampf(world_x / track_length, 0.0, 1.0), falls]  # i18n: skip
+
+
+func _countdown_active() -> bool:
+	return not _review
+
+
+func _on_time_limit_reached() -> void:
+	if Style.terminal():
+		_review = true
+		_review_until = elapsed + 3.0
+		queue_redraw()
+	else:
+		super()
 
 
 func _score() -> float:
@@ -256,6 +299,9 @@ func _fall(o: Obstacle) -> void:
 	fall_kind = o.kind
 	fall_left = FALL_SECONDS
 	fall_from = Vector2(world_x, dot_y)
+	if Style.terminal():
+		_impact_points.append(fall_from)
+		_trail_end = elapsed
 	_fall_sound.play()
 	var pillar := -1
 	if o.kind == Kind.PILLAR:
@@ -270,6 +316,8 @@ func _fall(o: Obstacle) -> void:
 
 
 func _respawn() -> void:
+	if _stage:
+		_paths.append(PackedVector2Array([Vector2(world_x,0)]))
 	jelly.respawn(Vector2(world_x, size.y - GROUND_FROM_BOTTOM - DOT_R))
 	dot_y = 0.0
 	vel_y = 0.0
@@ -281,6 +329,9 @@ func _respawn() -> void:
 
 func _draw() -> void:
 	if def == null:
+		return
+	if Style.terminal() and track_length > 0:
+		_draw_editor()
 		return
 	if Jelly.on() and jelly != null:
 		_draw_jelly()
@@ -372,3 +423,119 @@ func _draw_hud() -> void:
 		for p in jelly.pops:
 			pops.append(clampf(p.value * 0.04, -0.5, 1.0))
 	draw_mistakes(falls, 0, 0, pops)
+
+
+func _caption(pos: Vector2, text: String, px: int, color: Color) -> void:
+	draw_string(Style.mono_font(),pos,text,HORIZONTAL_ALIGNMENT_LEFT,-1,px,color)
+
+
+func _cross(pos: Vector2, radius: float) -> void:
+	draw_line(pos-Vector2.ONE*radius,pos+Vector2.ONE*radius,Style.DANGER,2,true)
+	draw_line(pos+Vector2(-radius,radius),pos+Vector2(radius,-radius),Style.DANGER,2,true)
+
+
+## Один профиль коллизий для рабочего вида, миниатюры и итогового обзора.
+func _profile(origin: Vector2, scale_xy: Vector2, left: float, right: float, depth: float, width: float) -> void:
+	var start := left
+	for o in obstacles:
+		if o.x+o.w <= left or o.x >= right:
+			continue
+		var x := maxf(left,o.x)
+		var end := minf(right,o.x+o.w)
+		if o.kind == Kind.PIT:
+			_floor_segment(origin,scale_xy.x,start,x,depth,width)
+			start = end
+		else:
+			var height := PILLAR_H*scale_xy.y
+			var rect := Rect2(origin+Vector2(x*scale_xy.x,-height),Vector2((end-x)*scale_xy.x,height))
+			if scale_xy == Vector2.ONE:
+				_stage.block(rect,Style.accent(1).lerp(Style.BG,0.22),64,32)
+				continue
+			draw_rect(rect,Color(Style.accent(1),0.23))
+			draw_rect(rect,Style.accent(1),false,width)
+	_floor_segment(origin,scale_xy.x,start,right,depth,width)
+
+
+func _floor_segment(origin: Vector2, zoom: float, start: float, end: float, depth: float, width: float) -> void:
+	if end <= start:
+		return
+	var rect := Rect2(origin+Vector2(start*zoom,0),Vector2((end-start)*zoom,depth))
+	if zoom == 1.0:
+		_stage.block(rect,Style.INK.lerp(Style.BG,0.56),108,54)
+		return
+	draw_rect(rect,Color(Style.INK,0.12))
+	draw_rect(rect,Color(Style.INK,0.55),false,width)
+	draw_line(rect.position,rect.position+Vector2.RIGHT*rect.size.x,Style.INK,width,true)
+
+
+func _draw_editor() -> void:
+	var cam := world_x-size.x*DOT_SCREEN_X
+	var floor_y := size.y-GROUND_FROM_BOTTOM
+	_stage.begin_frame()
+	_stage.aim_at_lane(Vector2(size.x*DOT_SCREEN_X,floor_y-DOT_R))
+	draw_rect(Rect2(0,0,size.x,50),Style.SURFACE_2)
+	_caption(Vector2(24,34),tr("Прыгай").to_upper(),25,Style.INK)
+	_caption(Vector2(size.x-240,34),"section_%04x.lvl" % (rng.seed & 0xffff),18,Style.INK_2)
+	if _review:
+		_caption(Vector2(24,86),tr("Запись прогона"),21,Style.INK)
+		_draw_map(Rect2(28,110,size.x-56,size.y-168),true,cam)
+		_stage.end_frame()
+		return
+	var bottom := size.y-106
+	for i in range(floori(cam/64),ceili((cam+size.x)/64)+1):
+		var x := i*64-cam
+		draw_line(Vector2(x,82),Vector2(x,bottom),Color(Style.INK,0.10))
+		draw_line(Vector2(x,76),Vector2(x,82),Style.INK_2)
+		if i >= 0 and i%4 == 0:
+			_caption(Vector2(x+4,72),str(i),15,Style.INK_2)
+	for y in range(int(floor_y),83,-64):
+		draw_line(Vector2(0,y),Vector2(size.x,y),Color(Style.INK,0.10))
+	_profile(Vector2(-cam,floor_y),Vector2.ONE,cam-size.x*0.25,minf(cam+size.x*1.25,track_length+240),30,2)
+	var finish_x := track_length-cam
+	if finish_x < size.x:
+		draw_line(_stage.projected(Vector2(finish_x,floor_y)),_stage.projected(Vector2(finish_x,floor_y-105)),Style.SUCCESS,3)
+		_caption(_stage.projected(Vector2(finish_x+6,floor_y-85)),"END",20,Style.SUCCESS)
+	var origin := Vector2(-cam,floor_y-DOT_R)
+	var fade := clampf(1-(elapsed-_trail_end)/0.42,0,1)
+	if not _arcs.is_empty():
+		var arc := _arcs[-1]
+		var strength := 1.0 if not grounded and fall_left <= 0 else fade
+		for i in range(1,arc.size(),2):
+			draw_line(_stage.projected(origin+arc[i-1]),_stage.projected(origin+arc[i]),Color(Style.INK,strength*0.8),2,true)
+	if land_time < 0.30 and fall_left <= 0:
+		var at := Vector2(_landing_x-cam,floor_y)
+		draw_line(_stage.projected(at-Vector2.RIGHT*21),_stage.projected(at+Vector2.RIGHT*21),Color(Style.SUCCESS,1-land_time/0.30),5)
+	for impact in _impact_points:
+		_cross(_stage.projected(origin+impact),8)
+	var dot := _dot_world()-Vector2(cam,0)
+	var ink := Color(Style.accent(0),0.45 if safe_left > 0 or fall_left > 0 else 1.0)
+	_stage.orb(dot,DOT_R,ink,world_x/DOT_R)
+	_stage.end_frame()
+	_draw_map(Rect2(24,size.y-94,size.x-48,72),false,cam)
+
+
+func _draw_map(rect: Rect2, report: bool, cam: float) -> void:
+	draw_rect(rect,Style.SURFACE)
+	draw_rect(rect,Style.INK_3,false,1)
+	var zoom := Vector2((rect.size.x-24)/track_length,rect.size.y*0.57/(JUMP_HEIGHT+DOT_R))
+	var origin := rect.position+Vector2(12,rect.size.y*0.74)
+	_profile(origin,zoom,0,track_length,rect.size.y*0.09,1)
+	if not report:
+		var left := clampf(cam,0,track_length)
+		var right := clampf(cam+size.x,0,track_length)
+		var frame := Rect2(origin.x+left*zoom.x,rect.position.y+4,(right-left)*zoom.x,rect.size.y-8)
+		draw_rect(frame,Color(Style.INK,0.07))
+		draw_rect(frame,Style.INK,false,2)
+		draw_circle(origin+Vector2(minf(world_x,track_length)*zoom.x,-4),4,Style.accent(0))
+		return
+	var offset := origin-Vector2(0,DOT_R*zoom.y)
+	for arc in _paths:
+		var line := PackedVector2Array()
+		for point in arc:
+			line.append(offset+point*zoom)
+		if line.size() >= 2:
+			draw_polyline(line,Style.accent(0),4,true)
+		if not line.is_empty():
+			draw_circle(line[-1],5,Style.INK)
+	for impact in _impact_points:
+		_cross(offset+impact*zoom,7)

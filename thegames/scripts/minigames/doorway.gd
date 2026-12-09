@@ -187,7 +187,14 @@ var _pass_sfx: Array[AudioStreamPlayer] = []
 var _bump_sfx: AudioStreamPlayer
 
 
+const ArcadeDepth := preload("res://scripts/minigames/arcade_depth.gd")
+var _stage: ArcadeDepth
+
+
 func _on_start() -> void:
+	if Style.terminal():
+		_stage = ArcadeDepth.new()
+		_stage.setup(self)
 	travel = clampf(def.param(&"travel", t, 2.9), 1.2, 2.95)
 	gap = clampf(def.param(&"gap", t, 22.0), 5.0, 40.0)
 	hard_share = clampf(def.param(&"hard", t, 0.0), 0.0, 1.0)
@@ -357,11 +364,35 @@ func _outline(points: PackedVector2Array, degrees: float, scale: float, at: Vect
 	return out
 
 
+func _draw_gate(points: PackedVector2Array, degrees: float, scale_factor: float, center: Vector2, z: float, rim: Color) -> void:
+	var at := center - ArcadeDepth.RECESS * z
+	var hole := _outline(points,degrees,scale_factor,at)
+	var half_width := FIGURE_R * scale_factor * 1.34
+	var bounds := Rect2(at-Vector2.ONE*half_width,Vector2.ONE*half_width*2)
+	for point in hole:
+		bounds = bounds.expand(point)
+	var face := Color(Style.BG.lerp(rim,0.30),rim.a)
+	_stage.aperture(hole,bounds.grow(10),face,rim,z,24)
+
+
 func _draw() -> void:
 	if def == null or _points.is_empty():
 		return
 	var center := size / 2.0
 	var field := Rect2(Vector2(Style.PAD_CARD, 96.0), size - Vector2(2 * Style.PAD_CARD, 96.0 + 104.0))
+	if _stage:
+		_stage.begin_frame()
+		if progress >= 0:
+			_draw_gate(_points,hole_angle,hole_scale(progress),center,lerpf(-115,8,clampf(progress,0,1)), Style.INK_2)
+		if _fade > 0:
+			var exit_z := lerpf(8,68,1-_fade/FADE)
+			var tint := Style.SUCCESS if _fade_ok else Style.DANGER
+			_draw_gate(_fade_points,_fade_angle,_fade_scale,center,exit_z,Color(tint,_fade/FADE))
+		var body := _outline(_points,angle,1,center)
+		_stage.prism(body,Style.accent(1).lerp(Style.INK,0.18),26,0)
+		_stage.end_frame()
+		_draw_dots()
+		return
 	# Уходящая стена: тает.
 	if _fade > 0.0:
 		var a := _fade / FADE

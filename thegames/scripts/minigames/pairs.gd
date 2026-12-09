@@ -50,6 +50,8 @@ var cursor := Vector2i.ZERO
 var first := -1
 var second := -1
 var close_timer := 0.0
+var _final_card := -1
+var _hold_until := -1.0
 var pairs_done := 0
 ## Ошибки памяти (см. заголовок) и какие карточки уже были открыты.
 var errors := 0
@@ -73,7 +75,14 @@ var _rest_reach := 1.0
 var _fx := SplashFx.new()
 
 
+const ArcadeDepth := preload("res://scripts/minigames/arcade_depth.gd")
+var _stage: ArcadeDepth
+
+
 func _on_start() -> void:
+	if Style.terminal():
+		_stage = ArcadeDepth.new()
+		_stage.setup(self)
 	var n := clampi(int(round(def.param(&"cards", t, 8.0) / 2.0)) * 2, 4, Shape.size() * 2)
 	_layout(n)
 	close_seconds = def.param(&"close", t, 1.0)
@@ -133,7 +142,7 @@ func _cell(i: int) -> Vector2i:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not running or event.is_echo():
+	if not running or _final_card >= 0 or event.is_echo():
 		return
 	if event.is_action_pressed(GameInput.LEFT):
 		_move(Vector2i(-1, 0))
@@ -152,6 +161,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## Мышь (#83): наведение ставит курсор на карточку, клик открывает её.
 func _on_mouse(event: InputEventMouse) -> bool:
+	if _final_card >= 0:
+		return true
 	if event is InputEventMouseMotion:
 		var i := _card_at(event.position)
 		if i >= 0 and _index(cursor) != i:
@@ -162,7 +173,7 @@ func _on_mouse(event: InputEventMouse) -> bool:
 
 func _mouse_action(button: MouseButton, pos: Vector2) -> StringName:
 	var i := _card_at(pos)
-	if button != MOUSE_BUTTON_LEFT or i < 0:
+	if _final_card >= 0 or button != MOUSE_BUTTON_LEFT or i < 0:
 		return &""
 	cursor = _cell(i)
 	return GameInput.A
@@ -211,7 +222,7 @@ func _open(i: int) -> void:
 		first = -1
 		second = -1
 		if pairs_done * 2 >= kinds.size():
-			finish_score(_score())
+			_final_card = i
 	else:
 		if seen[second] or _partner_seen(first):
 			errors += 1
@@ -231,9 +242,18 @@ func _partner_seen(i: int) -> bool:
 	return false
 
 
+func _countdown_active() -> bool:
+	return _final_card < 0
+
+
 func _on_tick(delta: float) -> void:
 	for i in flip.size():
 		flip[i] = maxf(flip[i] - delta, 0.0)
+	if _final_card >= 0 and flip[_final_card] == 0.0:
+		if _hold_until < 0:
+			_hold_until = elapsed + 1.0
+		elif elapsed >= _hold_until:
+			finish_score(_score())
 	if second >= 0:
 		close_timer -= delta
 		if close_timer <= 0.0:
@@ -260,6 +280,8 @@ func _on_finish(_success: bool) -> void:
 ## Бот: WIN помнит всё увиденное и открывает известную пару, иначе разведывает; LOSE раз в
 ## секунду открывает карточки так, чтобы пара не сложилась.
 func _bot_step(delta: float) -> bool:
+	if _final_card >= 0:
+		return false
 	_bot_timer += delta
 	var step := BOT_STEP if AutoTest.bot_mode == AutoTest.BotMode.WIN else 1.0
 	if _bot_timer < step or second >= 0:
@@ -326,6 +348,8 @@ func _card_home(i: int) -> Vector2:
 func _draw() -> void:
 	if def == null or kinds.is_empty() or _cards.is_empty():
 		return
+	if _stage:
+		_stage.begin_frame()
 	for i in kinds.size():
 		var shown := open[i] or matched[i]
 		# Переворот: карточка сжимается по ширине к середине и обратно.
@@ -336,7 +360,17 @@ func _draw() -> void:
 			bg = _matched_color()
 		var center := _card_center(i)
 		var lift := _lift[i].value
-		if CARD * w >= 2.0:
+		if _stage:
+			var dims := Vector2(maxf(3,CARD*w),CARD)
+			var rect := Rect2(center-dims/2,dims)
+			var face := bg if shown else Style.INK.lerp(Style.BG,0.77)
+			_stage.plate(rect,face,12+16*sin(PI*k),i)
+			draw_rect(rect,Style.INK if i == _index(cursor) else Color(Style.INK,0.42),false,3 if i == _index(cursor) else 1)
+			if not shown and w > 0.2:
+				for band in [-1,0,1]:
+					var at := center + Vector2(0,band*12)
+					draw_line(at+Vector2(-20*w,5),at+Vector2(20*w,-5),Style.INK_2,2)
+		elif CARD * w >= 2.0:
 			if lift > 0.2:
 				Jelly.fill(self, _card_contour(i, center, w, lift), Jelly.lip_color(bg))
 			Jelly.fill(self, _card_contour(i, center, w, 0.0), bg)
@@ -349,6 +383,8 @@ func _draw() -> void:
 			# Рубашка: точка по центру.
 			draw_dot(Vector2.ZERO, 8.0, Style.INK_3)
 		draw_set_transform(Vector2.ZERO)
+	if _stage:
+		_stage.end_frame()
 	# Брызги пары поверх карточек.
 	_fx.draw_air(self, Vector2.ZERO)
 	# Пары справа сверху.
@@ -372,7 +408,7 @@ func _kind_color(kind: int) -> Color:
 func _draw_shape(kind: int, c: Vector2, r: float, color: Color) -> void:
 	match kind:
 		Shape.CIRCLE:
-			draw_dot(c, r, color)
+			draw_circle(c, r, color)
 		Shape.SQUARE:
 			draw_rect(Rect2(c - Vector2(r, r) * 0.9, Vector2(r, r) * 1.8), color)
 		Shape.TRIANGLE:

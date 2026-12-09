@@ -13,6 +13,7 @@ var record: GameRecord
 var ids: Array[String] = []
 
 var single := false
+var release_queue := true
 
 var _started := 0
 var _finished := 0
@@ -52,6 +53,7 @@ func _ready() -> void:
 		Debug.minigame_t = float(str(args["t"])) if args.has("t") else 0.0
 		Debug.minigame_seed = int(str(args["seed"])) if args.has("seed") else 1
 		Debug.skip_cards = not args.has("cards")
+		release_queue = args.has("release-queue") or args.has("cards")
 		if args.has("lose"):
 			AutoTest.bot_mode = AutoTest.BotMode.LOSE
 		# `--minigame=<id>` гоняет одну мини-игру ботом вместо плана: WIN, потом LOSE.
@@ -88,7 +90,9 @@ func _run_plan() -> void:
 	record = GameRecord.create(Game.Genre.PLATFORMER, Game.Tech.BIT8, Debug.minigame_seed, "Тест раннера")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = Debug.minigame_seed
-	var plan := SprintPlanner.plan(8, Game.Genre.PLATFORMER, Game.Tech.BIT8, pool, tuning, rng)
+	var plan := SprintPlanner.release_plan(pool,rng) if release_queue else SprintPlanner.plan(8, Game.Genre.PLATFORMER, Game.Tech.BIT8, pool, tuning, rng)
+	if release_queue:
+		record.arcade_slot = plan.size()-1
 	if AutoTest.enabled:
 		AutoTest.note("plan: %s" % [plan.ids()])
 	runner.run(plan, Debug.minigame_t, true, Debug.minigame_seed * 1000, "Тест раннера")
@@ -108,7 +112,9 @@ func _run_single() -> void:
 
 
 func _on_plan_finished(results: Array[bool]) -> void:
-	if AutoTest.enabled and Debug.skip_cards:
+	if AutoTest.enabled and single and not Debug.skip_cards and not Engine.get_write_movie_path().is_empty():
+		AutoTest.frames_left = 1
+	elif AutoTest.enabled and Debug.skip_cards:
 		_check(results)
 	elif single and Debug.minigame_loop:
 		_run_single()
@@ -120,7 +126,7 @@ func _expect(ok: bool, what: String) -> void:
 
 
 func _check(results: Array[bool]) -> void:
-	var n := 1 if single else 8
+	var n := 1 if single else (7 if release_queue else 8)
 	var what := Debug.minigame_id if single else "план"
 	match _check_phase:
 		0:
@@ -138,7 +144,7 @@ func _check(results: Array[bool]) -> void:
 				_run_plan()
 		1:
 			_expect(results.size() == n, "%s LOSE: %d результатов, не %d" % [what, results.size(), n])
-			_expect(not results.has(true), "%s LOSE: есть успех %s" % [what, results])
+			_expect((results.count(true) == 1 and results[-1]) if record.arcade_slot >= 0 else not results.has(true), "%s LOSE: есть успех %s" % [what, results])
 			_expect(_started == 2 * n and _finished == 2 * n, "LOSE: сигналов %d/%d" % [_started, _finished])
 			_expect(_scores.size() == n and _scores.max() <= tuning.bug_score, "%s LOSE: счёт %s выше верного бага %.2f" % [what, _scores, tuning.bug_score])
 			AutoTest.note("%s LOSE: счёт %s" % [what, _scores])
@@ -148,10 +154,10 @@ func _check(results: Array[bool]) -> void:
 			if stats.size() == 2 * n:
 				var first: Dictionary = stats[0]
 				var last: Dictionary = stats[2 * n - 1]
-				_expect(not first["bug"] and last["bug"] and float(last["score"]) <= tuning.bug_score
+				_expect(not first["bug"] and bool(last["bug"]) == (record.arcade_slot < 0) and float(last["score"]) <= tuning.bug_score
 						and String(last["minigame"]) != "" and float(last["time_spent"]) > 0.0
 						and int(last["sprints"]) == n, "статистика: %s … %s" % [first, last])
-			if not single:
+			if not single and not release_queue:
 				# План из 8 провалов платформера × 8-bit даёт ровно восемь багов: по одному на пять
 				# аспектов, второй баг графики за её второй спринт (#38), баг жанра и баг
 				# технологии 8-bit (#37).

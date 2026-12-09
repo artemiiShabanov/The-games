@@ -10,6 +10,7 @@ extends Resource
 ## Сид уровня демки: плейтест, лента и галерея показывают один уровень.
 @export var seed: int = 0
 @export var bug_ids: Array[StringName] = []
+@export var arcade_slot := -1
 @export var sprint_results: Array[bool] = []
 ## Франшиза: номер части (1 новая игра), ремейк и родитель для сиквела и ремейка (#24).
 @export var part := 1
@@ -83,10 +84,14 @@ func quality() -> float:
 	if sprint_results.is_empty():
 		return 0.0
 	var ok := 0
-	for s in sprint_results:
-		if s:
+	var counted := 0
+	for i in sprint_results.size():
+		if i == arcade_slot:
+			continue
+		counted += 1
+		if sprint_results[i]:
 			ok += 1
-	return float(ok) / sprint_results.size()
+	return float(ok) / maxi(1,counted)
 
 
 func _to_string() -> String:

@@ -17,6 +17,7 @@ func _ready() -> void:
 
 func _run() -> void:
 	await _generic()
+	await _puck_contact()
 	await _decide_cards()
 	await _inverted()
 	await _fit_frame()
@@ -57,6 +58,22 @@ func _generic() -> void:
 	_check(game.call("_holding"), "fishing: кнопка не держит столбик")
 	await _button(Vector2(960, 540), MOUSE_BUTTON_LEFT, false)
 	_check(not game.call("_holding"), "fishing: столбик держится после отпускания")
+
+
+func _puck_contact() -> void:
+	await _open(&"putt")
+	var pos := Vector2(960, 540)
+	await _button(pos, MOUSE_BUTTON_LEFT, true)
+	await _until(func() -> bool: return game.get("power") >= 0.26)
+	await _button(pos, MOUSE_BUTTON_LEFT, false)
+	await _until(func() -> bool: return not game.get("moving"))
+	var first_rest: float = game.get("positions")[0]
+	await _button(pos, MOUSE_BUTTON_LEFT, true)
+	await _until(func() -> bool: return game.get("power") >= 0.52)
+	await _button(pos, MOUSE_BUTTON_LEFT, false)
+	await _until(func() -> bool: return not game.get("moving"))
+	_check(game.get("shots") == 2 and game.get("positions")[0] > first_rest + 0.05,
+			"putt: второй бросок должен сдвинуть первую шайбу")
 
 
 func _decide_cards() -> void:
@@ -136,6 +153,16 @@ func _mole() -> void:
 		await _click(c + (pair[0] as Vector2))
 		_check(game.mouse_last_action == pair[1], "mole: клик по лунке %s" % pair[1])
 		await _frames(25)
+
+	# Hit a visible target through the same mouse input path.
+	await _open(&"mole")
+	game.set_process(false)
+	game.call("_pop")
+	var port := 0
+	while not game.call("is_up",port):
+		port += 1
+	await _click(game.call("_hole_pos",port))
+	_check(game.get("hits") == 1, "mole: попадание по открытой мишени")
 
 
 func _pairs() -> void:

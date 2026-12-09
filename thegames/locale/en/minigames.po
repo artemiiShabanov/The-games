@@ -302,3 +302,539 @@ msgstr "Test controls"
 
 msgid "Проверить баланс"
 msgstr "Test balance"
+
+msgid "Запиши дорожку"
+msgstr "Record the track"
+
+msgid "Пробел — A/B. Держи стрелки до зума, затем нажимай по одной. При записи жми ← ↓ → в такт."
+msgstr "Space switches A/B. Hold the arrows until zoom, then tap for fine tuning. Press ← ↓ → on the beat to record."
+
+msgid "ЗВУКОВОЙ РЕДАКТОР"
+msgstr "AUDIO EDITOR"
+
+msgid "Запись"
+msgstr "Record"
+
+msgid "Прослушивание"
+msgstr "Playback"
+
+msgid "Запиши ноты на линии воспроизведения"
+msgstr "Record the notes as they cross the playhead"
+
+msgid "Запись с текущим сигналом"
+msgstr "Recording with the current signal"
+
+msgid "Воспроизведение записанной фразы"
+msgstr "Playing the recorded phrase"
+
+msgid "ОСЦИЛЛОГРАФ"
+msgstr "OSCILLOSCOPE"
+
+msgid "МОНИТОР A/B"
+msgstr "A/B MONITOR"
+
+msgid "A Эталон"
+msgstr "A Reference"
+
+msgid "B Сигнал"
+msgstr "B Signal"
+
+msgid "ЧАСТОТА"
+msgstr "FREQUENCY"
+
+msgid "УСИЛЕНИЕ"
+msgstr "GAIN"
+
+msgid "УРОВЕНЬ"
+msgstr "LEVEL"
+
+msgid "ДО ЗАПИСИ"
+msgstr "UNTIL RECORD"
+
+msgid "ДОРОЖКА B"
+msgstr "TRACK B"
+
+msgid "ТРАНСПОРТ"
+msgstr "TRANSPORT"
+
+msgid "ПРОСЛУШИВАНИЕ"
+msgstr "PLAYBACK"
+
+msgid "ОТСЧЁТ"
+msgstr "COUNT-IN"
+
+msgid "ЗАПИСЬ"
+msgstr "RECORDING"
+
+msgid "СЕМПЛ B"
+msgstr "SAMPLE B"
+
+msgid "ЗАПИСАНО"
+msgstr "RECORDED"
+
+msgid "Совмести волны A и B"
+msgstr "Align waves A and B"
+
+msgid "Таймер идёт"
+msgstr "Timer running"
+
+msgid "Таймер остановлен"
+msgstr "Timer stopped"
+
+msgid "Готово к записи"
+msgstr "Ready to record"
+
+msgid "Запись завершена"
+msgstr "Recording complete"
+
+msgid "Нажимай ← ↓ →, когда нота дойдёт до линии"
+msgstr "Press ← ↓ → as each note reaches the line"
+
+msgid "ноты записаны"
+msgstr "notes recorded"
+
+msgid "Начать запись"
+msgstr "Start recording"
+
+msgid "Прослушать запись"
+msgstr "Play recording"
+
+msgid "Без ошибок"
+msgstr "No mistakes"
+
+msgid "Доведи волны до совпадения короткими нажатиями"
+msgstr "Tap the arrows to align the waves precisely"
+
+msgid "ПЛАВНАЯ НАСТРОЙКА"
+msgstr "COARSE TUNING"
+
+msgid "ТОЧНАЯ НАСТРОЙКА"
+msgstr "FINE TUNING"
+
+msgid "ТОЧНОСТЬ"
+msgstr "ACCURACY"
+
+# --- profiler_workbench ---
+msgid "Выровняй кадры"
+msgstr "Smooth out frame times"
+
+msgid "Стрелками верни блоки на линию, когда они под курсором. Тяжёлый пик требует двух нажатий."
+msgstr "Use the arrows to move blocks back to the line as they cross the cursor. Heavy spikes take two presses."
+
+msgid "ПРОФИЛИРОВЩИК"
+msgstr "PROFILER"
+
+msgid "Верни сдвинутые блоки на линию замера"
+msgstr "Move offset blocks back to the sampling line"
+
+msgid "Замер завершён"
+msgstr "Capture complete"
+
+msgid "ПОТОК КАДРОВ"
+msgstr "FRAME STREAM"
+
+msgid "ВРЕМЯ КАДРА"
+msgstr "FRAME TIME"
+
+msgid "ДО"
+msgstr "BEFORE"
+
+msgid "ПОСЛЕ"
+msgstr "AFTER"
+
+msgid "БЮДЖЕТ КАДРА"
+msgstr "FRAME BUDGET"
+
+msgid "СНЯТО НАГРУЗКИ"
+msgstr "TIME SAVED"
+
+msgid "ИСПРАВЛЕНО"
+msgstr "FIXED"
+
+msgid "ПРОПУЩЕНО"
+msgstr "MISSED"
+
+msgid "Лёгкий пик"
+msgstr "Light spike"
+
+msgid "Тяжёлый пик"
+msgstr "Heavy spike"
+
+msgid "Стрелки возвращают блоки"
+msgstr "Use arrows to move blocks"
+
+msgid "Стрелками верни коробки на ленту. Маршрутную коробку проведи до выхода OUT."
+msgstr "Use the arrows to return boxes to the belt. Guide route boxes to OUT."
+
+msgid "МАРШРУТ КОРОБКИ"
+msgstr "BOX ROUTE"
+
+msgid "ДВИЖЕТСЯ КОРОБКА"
+msgstr "MOVING THE BOX"
+
+msgid "ДВИЖЕТСЯ ЛАБИРИНТ"
+msgstr "MOVING THE MAZE"
+
+msgid "Маршрутная коробка"
+msgstr "Route box"
+
+msgid "Проведи коробку к выходу"
+msgstr "Guide the box to the exit"
+
+msgid "Маршрут пройден"
+msgstr "Route cleared"
+
+msgid "Время маршрута вышло"
+msgstr "Route timed out"
+
+# --- balance_workbench ---
+msgid "Собери цепочку"
+msgstr "Build a chain"
+
+msgid "← → выбирают карту, ↑ закрепляет, ↓ открепляет. Пробел играет карту, R поворачивает, Ctrl меняет руку."
+msgstr "← → select, ↑ pins, and ↓ unpins. Space plays, R flips, and Ctrl redraws."
+
+msgid "клик по карте играет её · правый клик поворачивает"
+msgstr "left-click to play · right-click to flip"
+
+msgid "ЦЕПОЧКА БАЛАНСА"
+msgstr "BALANCE CHAIN"
+
+msgid "Совпадение масти или номинала усиливает новую карту"
+msgstr "Matching suit or value boosts the new card"
+
+msgid "Цепочка завершена"
+msgstr "Chain complete"
+
+msgid "Перенабор руки"
+msgstr "Redrawing hand"
+
+msgid "СЛЕДУЮЩИЙ ПОРОГ"
+msgstr "NEXT THRESHOLD"
+
+msgid "ПОРОГ ДОСТИГНУТ"
+msgstr "THRESHOLD REACHED"
+
+msgid "СОВПАДЕНИЯ"
+msgstr "MATCHES"
+
+msgid "Номинал"
+msgstr "Face value"
+
+msgid "Масть"
+msgstr "Suit"
+
+msgid "ЦЕПОЧКА"
+msgstr "CHAIN"
+
+msgid "РУКА"
+msgstr "HAND"
+
+msgid "Набери новую руку"
+msgstr "Draw a new hand"
+
+msgid "Повернуть"
+msgstr "Flip"
+
+msgid "Открепить"
+msgstr "Unpin"
+
+msgid "Закрепить"
+msgstr "Pin"
+
+msgid "Перенабор"
+msgstr "Redraw"
+
+msgid "Сыграть карту"
+msgstr "Play card"
+
+msgid "Настрой манипулятор"
+msgstr "Calibrate the arm"
+
+msgid "Запомни перенос кубика. Проверь три привода, поменяй два штекера и повтори движение."
+msgstr "Watch the transfer. Test the drives, swap two plugs and repeat the motion."
+
+msgid "нажимай кнопки пульта"
+msgstr "click the console buttons"
+
+msgid "Запомни порядок движений"
+msgstr "Watch the order of movements"
+
+msgid "Повтори показанный перенос"
+msgstr "Repeat the transfer from memory"
+
+msgid "Проверь, какой привод отзывается на каждую команду"
+msgstr "Test which drive responds to each command"
+
+msgid "Выбери два входа для обмена"
+msgstr "Select two inputs to swap"
+
+msgid "Проверь приводы"
+msgstr "Test the drives"
+
+msgid "Приводы готовы к записи"
+msgstr "Drives ready to record"
+
+msgid "Другое движение. Начни перенос заново"
+msgstr "Wrong move. Start the transfer again"
+
+msgid "Запись движения"
+msgstr "Recording motion"
+
+msgid "Перенос принят"
+msgstr "Transfer accepted"
+
+msgid "Каретка"
+msgstr "Carriage"
+
+msgid "Запястье"
+msgstr "Wrist"
+
+msgid "Захват"
+msgstr "Gripper"
+
+msgid "Сдвиг"
+msgstr "Shift"
+
+msgid "Поворот"
+msgstr "Rotate"
+
+msgid "Сжать / разжать"
+msgstr "Grip / release"
+
+msgid "Стенд приводов"
+msgstr "Actuator bench"
+
+msgid "Эталон"
+msgstr "Reference"
+
+msgid "Диагностика"
+msgstr "Diagnostics"
+
+msgid "Коммутация"
+msgstr "Patching"
+
+msgid "Принято"
+msgstr "Accepted"
+
+msgid "Пульт приводов"
+msgstr "Drive console"
+
+msgid "Пробел · Запись"
+msgstr "Space · Record"
+
+msgid "Пробел · Обмен штекеров"
+msgstr "Space · Swap plugs"
+
+msgid "Пробел · Отмена"
+msgstr "Space · Cancel"
+
+msgid "Ctrl · Посмотреть снова"
+msgstr "Ctrl · Replay reference"
+
+msgid "Переложи кубик и шар по меткам. Клавиши перепутаны. Ctrl открывает калибровку по памяти."
+msgstr "Sort the cube and sphere by their marks. Inputs are scrambled. Ctrl starts memory calibration."
+
+msgid "Влево"
+msgstr "Left"
+
+msgid "Вправо"
+msgstr "Right"
+
+msgid "Поднять"
+msgstr "Raise"
+
+msgid "Опустить"
+msgstr "Lower"
+
+msgid "Разложи детали по меткам □ и ○"
+msgstr "Sort the parts into the □ and ○ trays"
+
+msgid "Сначала подними кисть над лотком"
+msgstr "Raise the hand above the tray first"
+
+msgid "Для укладки опусти кисть в свободный лоток"
+msgstr "Lower the hand into an empty tray to release"
+
+msgid "Сортировка завершена"
+msgstr "Sorting complete"
+
+msgid "Запомни вспышки клавиш"
+msgstr "Watch the keys light up"
+
+msgid "Сортировка продолжена"
+msgstr "Sorting resumed"
+
+msgid "Сбой ввода. Смотри ещё раз"
+msgstr "Input mismatch. Watch again"
+
+msgid "Калибровка принята. Раскладка восстановлена"
+msgstr "Calibration accepted. Standard controls restored"
+
+msgid "Повтори вспышки по памяти"
+msgstr "Repeat the sequence from memory"
+
+msgid "Сортировка"
+msgstr "Sorter"
+
+msgid "Рабочая зона"
+msgstr "Work area"
+
+msgid "Калибровка"
+msgstr "Calibrate"
+
+msgid "Каналы ввода"
+msgstr "Input channels"
+
+msgid "Отмена"
+msgstr "Cancel"
+
+msgid "Откалибровано"
+msgstr "Calibrated"
+
+msgid "На месте"
+msgstr "Sorted"
+
+msgid "Повтори три серии вспышек, затем собери две стопки по схеме. В каждом лотке два места."
+msgstr "Repeat three sequences, then build both stacks as shown. Each tray holds two parts."
+
+msgid "Опусти кисть в лоток со свободным местом"
+msgstr "Lower the hand over a tray with room"
+
+msgid "Собери обе стопки снизу вверх"
+msgstr "Build both stacks from bottom to top"
+
+msgid "Снизу вверх"
+msgstr "Bottom to top"
+
+msgid "Кисть"
+msgstr "Hand"
+
+msgid "Шаг %d: нажато %s, нужно %s. Повтор серии."
+msgstr "Step %d: pressed %s, expected %s. Replaying sequence."
+
+msgid "Повтори три серии и разложи по одной фигуре в коробку. Зачёркнутая фигура запрещена."
+msgstr "Repeat three sequences, then place one shape in each bin. Crossed-out shapes are forbidden."
+
+msgid "По одной фигуре в коробку. Зачёркнутые фигуры запрещены."
+msgstr "One shape per bin. Crossed-out shapes are forbidden."
+
+msgid "Серия принята"
+msgstr "Sequence accepted"
+
+msgid "Редактор уровня"
+msgstr "Level editor"
+
+msgid "Проверить участок"
+msgstr "Test section"
+
+msgid "Запись прогона"
+msgstr "Run trace"
+
+msgid "Архив тестов студии… ОК"
+msgstr "Studio test archive… OK"
+
+msgid "Автопроверка завершена. Нужен ручной прогон."
+msgstr "Automatic checks complete. Manual run required."
+
+msgid "Сборка запущена…"
+msgstr "Build started…"
+
+msgid "Пока компилируется игра, есть время на одну партию."
+msgstr "While the game compiles, there’s time for a round."
+
+msgid "Ручной прогон"
+msgstr "Manual test"
+
+msgid "Аркадный перерыв"
+msgstr "Arcade break"
+
+msgid "Начать партию"
+msgstr "Play a round"
+
+msgid "Начать прогон"
+msgstr "Start test"
+
+msgid "Сборка"
+msgstr "Build"
+
+msgid "Сборка завершена"
+msgstr "Build complete"
+
+msgid "Бей с отскоком"
+msgstr "Ricochet"
+
+msgid "Выбери первую плитку стрелкой. Искра отскочит по насечкам."
+msgstr "Pick the first tile with an arrow key. The spark follows the chevrons."
+
+msgid "Натяни мост"
+msgstr "Span the gap"
+
+msgid "Держи пробел, чтобы вытянуть пролёт. Отпусти, когда его длины хватит до следующей опоры."
+msgstr "Hold Space to extend the span. Release when it is long enough to reach the next support."
+
+msgid "Щёлкни шайбой"
+msgstr "Flick the puck"
+
+msgid "Держи пробел для замаха, отпусти для броска. Подтолкни шайбы ближе к краю."
+msgstr "Hold Space to charge, release to shoot. Nudge the pucks closer to the edge."
+
+msgid "Шагай"
+msgstr "Walk"
+
+msgid "Нажми пробел, когда нога выйдет вперёд. Дойди до финиша."
+msgstr "Press Space when the swinging foot moves ahead. Reach the finish."
+
+msgid "клик — поставить стопу"
+msgstr "click to plant your foot"
+
+msgid "← → деталь     ↑ по стрелке     ↓ обратно"
+msgstr "← → select part     ↑ slide     ↓ reverse"
+
+msgid "← → сгиб     Пробел сложить     ↓ развернуть"
+msgstr "← → crease     Space fold     ↓ unfold"
+
+msgid "← → луч     Пробел снимок"
+msgstr "← → beam     Space scan"
+
+msgid "Осталось несколько ячеек. Пробел — новая попытка"
+msgstr "Several cells remain. Space to try again"
+
+msgid "← → засечка     Пробел выбрать     ↓ отменить"
+msgstr "← → notch     Space select     ↓ undo"
+
+msgid "Вес разный. Пробел — новая пластина"
+msgstr "Unequal weights. Space for a new plate"
+
+msgid "Вытащи"
+msgstr "Free the pin"
+
+msgid "Освободи золотой стержень. Сдвигай детали по пазам."
+msgstr "Free the gold pin by sliding the other parts along their slots."
+
+msgid "Сложи"
+msgstr "Fold"
+
+msgid "Соедини два круглых контакта дорожкой за два сгиба."
+msgstr "Join the two round terminals with a trace in two folds."
+
+msgid "Прояви"
+msgstr "Probe"
+
+msgid "Найди скрытый дефект за два снимка. Луч проверяет все ячейки на линии."
+msgstr "Find the hidden defect in two scans. A beam tests all cells on its line."
+
+msgid "Раздели"
+msgstr "Bisect"
+
+msgid "Выбери две засечки. Разрежь пластину поровну по весу, обходя вставки."
+msgstr "Choose two notches to divide the weight equally. Cut between the inserts."
+
+msgid "Раздели три пластины на равные площади. Веди курсор по краю и отмечай концы разреза."
+msgstr "Split three plates into equal areas. Slide along the outline and mark the ends of each cut."
+
+msgid "← → вести по краю     Пробел отметить     ↓ отменить"
+msgstr "← → slide along edge     Space mark     ↓ cancel"
+
+msgid "Стрелки — вдоль края     Пробел отметить     Ctrl отменить"
+msgstr "Arrows move along the edge     Space mark     Ctrl cancel"

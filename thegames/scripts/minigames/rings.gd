@@ -83,7 +83,14 @@ var _rings := RingFx.new()
 var _splash := SplashFx.new()
 
 
+const ArcadeDepth := preload("res://scripts/minigames/arcade_depth.gd")
+var _stage: ArcadeDepth
+
+
 func _on_start() -> void:
+	if Style.terminal():
+		_stage = ArcadeDepth.new()
+		_stage.setup(self)
 	speed = def.param(&"speed", t, 180.0)
 	gap = def.param(&"gap", t, 50.0)
 	reverse = def.param(&"reverse", t, 0.0)
@@ -197,8 +204,12 @@ func _open() -> void:
 	if Jelly.on():
 		_hub.poke(-220.0)
 		_dots[locks - 1].kick(14.0)
-	if locks >= LOCKS:
+	if locks >= LOCKS and not _stage:
 		finish_score(_score())
+
+
+func _countdown_active() -> bool:
+	return locks < LOCKS
 
 
 func _on_tick(delta: float) -> void:
@@ -213,7 +224,10 @@ func _on_tick(delta: float) -> void:
 				if jam_time[i] >= JAM_SECONDS:
 					ring_state[i] = RingState.SPIN
 	if phase == Phase.OPEN and phase_time >= OPEN_SECONDS:
-		_new_lock()
+		if locks >= LOCKS:
+			finish_score(_score())
+		else:
+			_new_lock()
 	queue_redraw()
 
 
@@ -318,14 +332,30 @@ func _draw() -> void:
 	var k := _k()
 	var c := _center()
 	# Канал от сердцевины к стрелке: просвечивает в вырезах.
-	draw_line(c, _marker_tip(), Color(Style.INK, 0.12), CHANNEL_W * k)
-	for i in RINGS:
-		_draw_ring(i, k)
-	_draw_bolt(k)
-	if Jelly.on():
+	if not _stage:
+		draw_line(c, _marker_tip(), Color(Style.INK, 0.12), CHANNEL_W * k)
+	if _stage:
+		_stage.begin_frame()
+		var flash := 1.0 - smoothstep(0.10, OPEN_SECONDS, phase_time) if phase == Phase.OPEN else 0.0
+		var amber := Color("#ff902f")
+		for i in RINGS:
+			var start := deg_to_rad(_shown_angle(i)+gap/2-90)
+			var color := _ring_color(i).lerp(amber,flash)
+			_stage.arc_band(c,RADII[i]*k,WIDTH*k,start,deg_to_rad(360-gap),color,22*k)
+			for j in 12:
+				var tick := start + deg_to_rad(360-gap)*(j+0.5)/12
+				draw_line(c+Vector2.from_angle(tick)*(RADII[i]-WIDTH*0.3)*k,
+						c+Vector2.from_angle(tick)*(RADII[i]-WIDTH*0.1)*k,Style.BG,2)
+		_stage.orb(c,HUB_R*k,Style.INK.lerp(amber,flash),0)
+		_stage.end_frame()
+	else:
+		for i in RINGS:
+			_draw_ring(i, k)
+		_draw_bolt(k)
+	if not _stage and Jelly.on():
 		_rings.draw(self)
 		_hub.draw(self, Style.INK)
-	else:
+	elif not _stage:
 		draw_dot(c, HUB_R * k, Style.INK)
 	_draw_keyhole(c, k)
 	_draw_marker(k)

@@ -683,7 +683,13 @@ func _on_sprint_finished(d: MinigameDef, success: bool) -> void:
 	_seen(d)
 	record.add_sprint(success)
 	if not success:
-		run.catalog.apply_fail(d, record, run.rng)
+		var source := d
+		if _runner.index == run.last_plan.manual_slot:
+			source = MinigameDef.new()
+			source.kind = d.kind
+			source.genre = record.genre
+			source.tech = record.tech
+		run.catalog.apply_fail(source, record, run.rng)
 	_save(&"sprints")
 
 

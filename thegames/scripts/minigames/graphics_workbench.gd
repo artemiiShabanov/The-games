@@ -1,8 +1,10 @@
 extends "res://scripts/minigames/flood_fill.gd"
 ## Один и тот же кадр сначала сравниваем с образцом, потом заливаем из найденной клетки.
 
+const Depth := preload("res://scripts/minigames/workbench_depth.gd")
 const MERGE_SECONDS := 0.45
 const PIXEL_LIFE := 0.38
+const FILL_LIFT_SECONDS := 0.24
 const PREVIEW_SIZE := 144.0
 const CANVAS_SIZE := 448.0
 const INSPECTOR_WIDTH := 312.0
@@ -33,6 +35,13 @@ var hint_at := 0.0
 var pixel_at := -1.0
 var exhausted_at := INF
 var sprite_mask := PackedByteArray()
+
+@onready var _depth: Depth = $Depth
+@onready var _ink: Node2D = $Ink
+
+
+func _ready() -> void:
+	_ink.draw.connect(_draw_workspace_marks)
 
 
 func _new_picture() -> void:
@@ -249,9 +258,12 @@ func _swatch_at(pos: Vector2) -> int:
 func _draw() -> void:
 	if grid.is_empty():
 		return
+	_depth.begin_frame()
 	_draw_editor()
 	_draw_workspace()
 	_draw_inspector()
+	_depth.end_frame()
+	_ink.queue_redraw()
 
 
 func _draw_editor() -> void:
@@ -287,28 +299,40 @@ func _draw_editor() -> void:
 
 
 func _draw_workspace() -> void:
-	var merge := 0.0 if searching else smoothstep(0.0, MERGE_SECONDS, elapsed - merged_at)
+	var merge := _merge_progress()
 	var work := _canvas_origin(1.0 - merge)
 	if merge < 1.0:
-		_draw_grid(_canvas_origin(merge - 1.0), false, true)
+		_draw_grid(_canvas_origin(merge - 1.0), false, true, 1.0 - smoothstep(0.35, 1.0, merge))
 	_draw_grid(work, searching, false)
 	if searching:
 		var reference := _canvas_origin(-1.0)
 		_text(reference + Vector2(0, -22), tr("ОБРАЗЕЦ"), 17, Style.INK_2)
 		_text(work + Vector2(0, -22), tr("РАБОЧАЯ КОПИЯ"), 17, Style.INK)
-		var selected := cursor.y * n + cursor.x
-		draw_rect(_pixel_rect(reference, selected).grow(2), Style.INK_2, false, 2.0)
-		if elapsed >= hint_at:
-			draw_rect(_pixel_rect(work, fill_origin).grow(2), Style.FOCUS, false, 3.0)
-		draw_rect(_pixel_rect(work, selected).grow(2), Style.INK, false, 4.0)
 		return
 	if _palette_ready():
 		_text(work + Vector2(0, -22), tr("РАБОЧАЯ КОПИЯ"), 17, Style.INK)
 		_draw_palette()
+	_draw_pixels(_pixel_rect(work, fill_origin).get_center())
+
+
+func _merge_progress() -> float:
+	return 0.0 if searching else smoothstep(0.0, MERGE_SECONDS, elapsed - merged_at)
+
+
+func _draw_workspace_marks() -> void:
+	var work := _canvas_origin(1.0 - _merge_progress())
+	if searching:
+		var selected := cursor.y * n + cursor.x
+		_ink.draw_rect(_pixel_rect(_canvas_origin(-1.0), selected).grow(2), Style.INK_2, false, 2.0)
+		if elapsed >= hint_at:
+			_ink.draw_rect(_pixel_rect(work, fill_origin).grow(2), Style.FOCUS, false, 3.0)
+		_ink.draw_rect(_pixel_rect(work, selected).grow(2), Style.INK, false, 4.0)
+		return
+	if _palette_ready():
+		_ink.draw_rect(_swatch_rect(sel).grow(3), Style.INK, false, 3.0)
 	var center := _pixel_rect(work, fill_origin).get_center()
-	draw_line(center - Vector2(9, 0), center + Vector2(9, 0), Style.BG, 4.0)
-	draw_line(center - Vector2(0, 9), center + Vector2(0, 9), Style.BG, 4.0)
-	_draw_pixels(center)
+	_ink.draw_line(center - Vector2(9, 0), center + Vector2(9, 0), Style.BG, 4.0)
+	_ink.draw_line(center - Vector2(0, 9), center + Vector2(0, 9), Style.BG, 4.0)
 
 
 func _pixel_rect(origin: Vector2, cell: int) -> Rect2:
@@ -316,15 +340,35 @@ func _pixel_rect(origin: Vector2, cell: int) -> Rect2:
 	return Rect2(origin + Vector2(cell % n, cell / n) * step, Vector2.ONE * (step - CELL_GAP))
 
 
-func _draw_grid(origin: Vector2, difference: bool, reference: bool) -> void:
+func _pixel_color(index: int) -> Color:
+	if Style.terminal():
+		match index:
+			1:
+				return Color("#197DBB")
+			3:
+				return Color("#F7F5F0")
+	return Style.accent(index)
+
+
+func _draw_grid(origin: Vector2, difference: bool, reference: bool, opacity := 1.0) -> void:
 	var canvas := Rect2(origin, Vector2.ONE * CANVAS_SIZE)
-	draw_rect(canvas.grow(8), Style.SURFACE_2)
-	draw_rect(canvas.grow(8), Style.INK_3, false, 1.0)
+	var z := 22.0 if reference else 46.0
+	var frame := canvas.grow(12.0)
+	_depth.plate(frame, Color(Style.INK_3.lerp(Style.SURFACE_2, 0.35), opacity), 16.0, z)
+	_depth.plate(frame.grow(-3.0), Color(Style.SURFACE_2, opacity), 0.0, z + 1.0)
+	var pixel_depth := minf(6.0, CANVAS_SIZE / n * 0.1)
 	for cell in grid.size():
 		var color := grid[cell] if reference else shown[cell]
 		if difference and cell == fill_origin:
 			color = wrong_color
-		draw_rect(_pixel_rect(origin, cell), Style.accent(color))
+		var lift := 0.0
+		if Options.motion and not searching and change_at[cell] > 0.0:
+			var age := elapsed - change_at[cell]
+			if age >= 0.0:
+				lift = 1.0 - smoothstep(0.0, FILL_LIFT_SECONDS, age)
+		var face := _pixel_color(color).lerp(Style.INK, lift * 0.28)
+		_depth.plate(_pixel_rect(origin, cell).grow(-2.0), Color(face, opacity),
+				pixel_depth + lift * 7.0, z + 9.0 + lift * 8.0)
 
 
 func _draw_inspector() -> void:
@@ -352,9 +396,7 @@ func _draw_palette() -> void:
 	_text(panel.position + Vector2(23, 30), tr("ПАЛИТРА"), 21, Style.INK)
 	for color in k:
 		var swatch := _swatch_rect(color)
-		draw_rect(swatch, Style.accent(color))
-		if color == sel:
-			draw_rect(swatch.grow(3), Style.INK, false, 3.0)
+		_depth.plate(swatch, _pixel_color(color), 9.0 if color == sel else 6.0, 30.0)
 	var remaining := "%02d / %02d" % [budget - used, budget]
 	_text(panel.end + Vector2(-PALETTE_WIDTH + 12, -14), "%s %s" % [tr("ХОДЫ"), remaining], 18, Style.INK)
 
@@ -375,7 +417,7 @@ func _draw_preview(preview: Rect2) -> void:
 	for cell in sprite_mask.size():
 		if sprite_mask[cell] != 0:
 			var pos := preview.position + Vector2(cell % n, cell / n) * step
-			draw_rect(Rect2(pos, Vector2.ONE * step), Style.accent(shown[cell]))
+			_depth.plate(Rect2(pos, Vector2.ONE * step), _pixel_color(shown[cell]), 4.0, 36.0)
 
 
 func _text(at: Vector2, text: String, font_size: int, color: Color) -> void:
@@ -384,10 +426,10 @@ func _text(at: Vector2, text: String, font_size: int, color: Color) -> void:
 
 func _draw_pixels(center: Vector2) -> void:
 	var age := (elapsed - pixel_at) / PIXEL_LIFE
-	if age >= 1.0:
+	if not Options.motion or age >= 1.0:
 		return
 	for i in 8:
 		var direction := Vector2.from_angle(i * TAU / 8.0)
 		var color := Style.SUCCESS
 		color.a *= 1.0 - age
-		draw_rect(Rect2(center + direction * (20.0 + age * 80.0), Vector2.ONE * 8.0), color)
+		_depth.plate(Rect2(center + direction * (20.0 + age * 80.0), Vector2.ONE * 8.0), color, 5.0, 64.0)

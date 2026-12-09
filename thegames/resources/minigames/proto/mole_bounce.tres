@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="MinigameDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/minigames/minigame_def.gd" id="1_i4prp"]
+[ext_resource type="PackedScene" path="res://scenes/minigames/mole_bounce.tscn" id="2_mole"]
+
+[sub_resource type="Curve" id="Curve_boards"]
+_limits = [5.0, 7.0, 0.0, 1.0]
+_data = [Vector2(0, 5), 0.0, 0.0, 0, 0, Vector2(1, 7), 0.0, 0.0, 0, 0]
+point_count = 2
+
+[sub_resource type="Curve" id="Curve_hop"]
+_limits = [0.0, 1.0, 0.0, 1.0]
+_data = [Vector2(0, 0.22), 0.0, 0.0, 0, 0, Vector2(1, 0.18), 0.0, 0.0, 0, 0]
+point_count = 2
+
+[sub_resource type="Curve" id="Curve_gap"]
+_limits = [0.0, 1.0, 0.0, 1.0]
+_data = [Vector2(0, 0.4), 0.0, 0.0, 0, 0, Vector2(1, 0.32), 0.0, 0.0, 0, 0]
+point_count = 2
+
+[resource]
+script = ExtResource("1_i4prp")
+id = &"mole_bounce"
+kind = 2
+genre = 2
+verb = "Бей с отскоком"
+hint = "Выбери первую плитку стрелкой. Искра отскочит по насечкам."
+mouse_hint = "клик по лунке"
+time_seconds = 14.0
+scene = ExtResource("2_mole")
+inputs = Array[StringName]([&"move_left", &"move_right", &"move_up", &"move_down"])
+params = Dictionary[StringName, Curve]({
+&"boards": SubResource("Curve_boards"),
+&"hop": SubResource("Curve_hop"),
+&"gap": SubResource("Curve_gap")
+})

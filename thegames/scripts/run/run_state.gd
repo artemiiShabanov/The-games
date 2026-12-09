@@ -150,6 +150,7 @@ func to_save(stage: StringName) -> RunSave:
 	s.board = board.duplicate()
 	s.board_fresh = board_fresh
 	if last_plan != null:
+		s.manual_slot = last_plan.manual_slot
 		for d in last_plan.defs:
 			s.plan_ids.append(d.id)
 	return s
@@ -190,8 +191,10 @@ static func from_save(s: RunSave) -> RunState:
 	r.board_fresh = s.board_fresh and not r.board.is_empty()
 	if not s.plan_ids.is_empty():
 		r.last_plan = SprintPlan.new()
+		r.last_plan.manual_slot = s.manual_slot
+		var available := r.minigames + MinigamePool.load_workbenches()
 		for id in s.plan_ids:
-			var d := MinigamePool.find(r.minigames, id)
+			var d := MinigamePool.find(available, id)
 			if d != null:
 				r.last_plan.defs.append(d)
 	return r
@@ -371,8 +374,8 @@ func start_development(config: GameConfig) -> GameRecord:
 	var record := config.to_record(rng.randi())
 	record.cost = config.total_cost()
 	_apply_contracts(record)
-	last_plan = SprintPlanner.plan(economy.sprints(record.tech), record.genre, record.tech, minigames,
-			sprint_tuning, rng, last_first)
+	last_plan = SprintPlanner.release_plan(minigames, rng, last_first)
+	record.arcade_slot = last_plan.size()-1
 	if last_plan.size() > 0:
 		last_first = last_plan.defs[0].id
 	return record

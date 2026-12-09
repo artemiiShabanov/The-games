@@ -115,6 +115,13 @@ func run(plan_: SprintPlan, t_: float, first_release_: bool, seed_base_: int, ti
 	_next()
 
 
+func _process(_delta: float) -> void:
+	if phase != Phase.PLAY or _minigame == null or not plan.is_arcade(index):
+		return
+	var pct := clampi(int(100.0 * _minigame.elapsed / maxf(_minigame.time_limit,0.01)),0,99)
+	_header.text = ShellHeader.text(tr("Сборка") + "  [" + "#".repeat(pct/10) + "·".repeat(10-pct/10) + "]  %d%%" % pct)
+
+
 func current_def() -> MinigameDef:
 	return plan.defs[index] if plan != null and index >= 0 and index < plan.size() else null
 
@@ -169,9 +176,10 @@ func _run_sprint(def: MinigameDef) -> void:
 	_minigame.start()
 	var score: float = await _minigame.finished
 	AutoTest.end_hand()
-	var success := roll_clean(score, seed_base + index)
+	var arcade := plan.is_arcade(index)
+	var success := arcade or roll_clean(score, seed_base + index)
 	MinigameStats.record(_minigame, stats_context, index + 1, plan.size(), seed_base + index,
-			tuning.bug_chance(score, bug_mult), not success)
+			0.0 if arcade else tuning.bug_chance(score, bug_mult), not success)
 	scores.append(score)
 	results.append(success)
 	sprint_scored.emit(def, score, success)
@@ -185,6 +193,8 @@ func _run_sprint(def: MinigameDef) -> void:
 		ShellSounds.play(&"done")
 
 	phase = Phase.RESULT
+	if arcade:
+		_header.text = ShellHeader.text(tr("Сборка завершена") + "  [##########]  100%")
 	_dots.queue_redraw()
 	await _wait(tuning.result_seconds)
 	_minigame = null
@@ -295,7 +305,7 @@ func _make_intro_card(def: MinigameDef) -> Control:
 	var column := _center_column(card)
 	# Над чем работаем, стоит над глаголом (2026-12-07): кружок с буквой снят, этап показывает
 	# полоса вверху.
-	column.add_child(_label(def.owner_name().to_upper(), Style.FONT_BODY, Style.INK_2))
+	column.add_child(_label(plan.task_name(index).to_upper(), Style.FONT_BODY, Style.INK_2))
 	column.add_child(_spacer(16))
 	column.add_child(_label(def.verb, Style.FONT_VERB, Style.INK))
 	# Правила одной строкой всегда (2026-12-07): экран ждёт нажатия, прочитать есть когда.
@@ -346,7 +356,7 @@ func _make_queue_card(def: MinigameDef) -> Control:
 	rows.add_theme_constant_override("separation", 4)
 	scroll.add_child(rows)
 	for i in plan.size():
-		var row := _queue_row(plan.defs[i], i)
+		var row := _queue_row(i)
 		rows.add_child(row)
 		if i == index:
 			scroll.ensure_control_visible.call_deferred(row)
@@ -356,7 +366,7 @@ func _make_queue_card(def: MinigameDef) -> Control:
 	detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	detail.add_theme_constant_override("separation", 16)
 	body.add_child(detail)
-	detail.add_child(_queue_label(def.owner_name().to_upper(), 20, Style.INK_2))
+	detail.add_child(_queue_label(plan.task_name(index).to_upper(), 20, Style.INK_2))
 	detail.add_child(_queue_label(tr(def.verb), 54, Style.INK))
 	var hint := _queue_label(tr(def.hint), 24, Style.INK_2)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -365,7 +375,20 @@ func _make_queue_card(def: MinigameDef) -> Control:
 	if help != "":
 		detail.add_child(_queue_label(help, 18, Style.INK_2))
 	layout.add_child(HSeparator.new())
+	if index == plan.manual_slot or plan.is_arcade(index):
+		var log_text := tr("Архив тестов студии… ОК") + "\n" + tr("Автопроверка завершена. Нужен ручной прогон.")
+		if plan.is_arcade(index):
+			log_text = tr("Сборка запущена…") + "\n" + tr("Пока компилируется игра, есть время на одну партию.")
+		var log_view := _queue_label(log_text, 22, Style.INK)
+		log_view.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		detail.add_child(log_view)
+		if Options.motion and not Debug.skip_cards:
+			log_view.visible_ratio = 0.0
+			log_view.create_tween().tween_property(log_view, "visible_ratio", 1.0, 0.85)
 	var start := terminal_start_button(def)
+	if index == plan.manual_slot or plan.is_arcade(index):
+		var caption := tr("Начать партию") if plan.is_arcade(index) else tr("Начать прогон")
+		start.text = "%s    %s" % [GameInput.key(GameInput.A), caption]
 	start.pressed.connect(func() -> void: _skip = true)
 	layout.add_child(start)
 	return card
@@ -387,7 +410,7 @@ static func terminal_start_button(def: MinigameDef) -> Button:
 	button.add_theme_stylebox_override("pressed", Style.flat(Style.INK_2, 0, Color.TRANSPARENT, 18))
 	return button
 
-func _queue_row(def: MinigameDef, slot: int) -> Control:
+func _queue_row(slot: int) -> Control:
 	var selected := slot == index
 	var row := PanelContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -400,7 +423,7 @@ func _queue_row(def: MinigameDef, slot: int) -> Control:
 	row.add_child(content)
 	var color := Style.INK if selected else Style.INK_2
 	content.add_child(_queue_label("%02d" % (slot + 1), 18, color))
-	var name_label := _queue_label(def.owner_name(), 21, Style.INK if selected else Style.INK_2)
+	var name_label := _queue_label(plan.task_name(slot), 21, Style.INK if selected else Style.INK_2)
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	content.add_child(name_label)
@@ -470,10 +493,10 @@ func _draw_dots() -> void:
 		var text := ""
 		var w := TRACK_DOT * 2.0
 		if i == index:
-			text = plan.defs[i].owner_name().to_upper()
+			text = plan.task_name(i).to_upper()
 			w = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 2.0 * TRACK_CHIP_PAD
 		elif i == index + 1:
-			text = tr("далее %s") % plan.defs[i].owner_name().to_lower()
+			text = tr("далее %s") % plan.task_name(i).to_lower()
 			w = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		texts.append(text)
 		widths.append(w)

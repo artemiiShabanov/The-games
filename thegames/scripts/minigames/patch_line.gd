@@ -110,7 +110,7 @@ func _on_start() -> void:
 		add_child(p)
 	# Вся лента сразу: столько блоков, чтобы последний подошёл к курсору к концу таймера.
 	var step := BLOCK + GAP
-	var count := maxi(int(floor((speed * time_limit - LEAD) / step)) + 1, 1)
+	var count := maxi(int(floor((speed * _belt_duration() - LEAD) / step)) + 1, 1)
 	var after_double := false
 	for i in count:
 		var b := Block.new()
@@ -127,6 +127,10 @@ func _on_start() -> void:
 		b.offset = _offset_for(b.shift)
 		blocks.append(b)
 	queue_redraw()
+
+
+func _belt_duration() -> float:
+	return time_limit
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -208,6 +212,7 @@ func _press(dir: int) -> void:
 			b.fixed = true
 			b.pop = POP_SECONDS
 			fixed_count += 1
+			_on_block_fixed(b)
 		return
 	var under := _under_cursor()
 	if under == null and not touched.is_empty():
@@ -219,6 +224,10 @@ func _press(dir: int) -> void:
 	_kick_mistake()
 	_wrong.play()
 	_jelly_wrong(under, dir)
+
+
+func _on_block_fixed(_block: Block) -> void:
+	pass
 
 
 func _on_tick(delta: float) -> void:

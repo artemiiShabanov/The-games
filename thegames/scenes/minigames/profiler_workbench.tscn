@@ -1,0 +1,25 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/minigames/profiler_workbench.gd" id="1_profiler_workbench"]
+[ext_resource type="Script" path="res://scripts/minigames/profiler_stage.gd" id="2_profiler_stage"]
+
+[node name="ProfilerWorkbench" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_profiler_workbench")
+
+[node name="RouteLayer" type="Node2D" parent="."]
+
+[node name="Stage" type="SubViewportContainer" parent="."]
+mouse_filter = 2
+script = ExtResource("2_profiler_stage")
+
+[node name="FrameClip" type="Control" parent="."]
+clip_contents = true
+mouse_filter = 2
+
+[node name="Tiles" type="Node2D" parent="FrameClip"]

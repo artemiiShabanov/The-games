@@ -53,6 +53,7 @@ var speed := 380.0
 var start_width := 340.0
 var flip_chance := 0.0
 var phase := Phase.RIDE
+var _camera_rise := 0.0
 var placed := 0
 var misses := 0
 ## Этажи башни снизу вверх: x середины и ширина.
@@ -79,7 +80,14 @@ var _turn: AudioStreamPlayer
 var _bot_wait := 0.0
 
 
+const ArcadeDepth := preload("res://scripts/minigames/arcade_depth.gd")
+var _stage: ArcadeDepth
+
+
 func _on_start() -> void:
+	if Style.terminal():
+		_stage = ArcadeDepth.new()
+		_stage.setup(self)
 	speed = maxf(def.param(&"speed", t, 380.0), 60.0)
 	start_width = clampf(def.param(&"width", t, 340.0), 120.0, 520.0)
 	flip_chance = clampf(def.param(&"flip", t, 0.0), 0.0, 1.0)
@@ -97,8 +105,8 @@ func _on_start() -> void:
 		_dots.append(JellySpring.new())
 	# Основание башни: первый этаж уже стоит по центру.
 	floors_x.append(0.0)
-	floors_w.append(start_width)
-	_shapes.append(JellyShape.rect(Vector2(start_width, BLOCK_H), RADIUS))
+	floors_w.append(start_width * 1.4 if _stage else start_width)
+	_shapes.append(JellyShape.rect(Vector2(floors_w[0], BLOCK_H), RADIUS))
 	_shapes[0].snap(_floor_center(0))
 	block_w = start_width
 	_spawn()
@@ -121,6 +129,8 @@ func drop() -> void:
 
 func _on_tick(delta: float) -> void:
 	phase_time += delta
+	if _stage:
+		_camera_rise = lerpf(_camera_rise, placed * 9.0, 1.0 - exp(-5.0 * delta))
 	match phase:
 		Phase.RIDE:
 			var before := block_x
@@ -156,7 +166,7 @@ func _spawn() -> void:
 	phase_time = 0.0
 	dir = -dir
 	block_x = -RANGE * dir
-	block_w = floors_w[floors_w.size() - 1]
+	block_w = start_width if placed == 0 else floors_w.back()
 	_block = JellyShape.rect(Vector2(block_w, BLOCK_H), RADIUS)
 	_block.snap(_block_center())
 	_plan_flip()
@@ -190,7 +200,7 @@ func _land() -> void:
 	var perfect := absf(block_x - top_x) <= PERFECT
 	var new_x := top_x if perfect else (left + right) / 2.0
 	var new_w := block_w if perfect else right - left
-	if not perfect:
+	if block_w - new_w > 0.01:
 		# Обрезок: то, что свесилось с той стороны, куда блок промахнулся.
 		var side := signf(block_x - top_x)
 		var scrap_w := block_w - new_w
@@ -246,7 +256,7 @@ func _on_finish(_success: bool) -> void:
 
 ## Середина этажа `i` (0 основание) по вертикали.
 func _floor_y(i: int) -> float:
-	return size.y - BASE_BOTTOM - (i + 0.5) * BLOCK_H
+	return size.y - BASE_BOTTOM + _camera_rise - (i + 0.5) * BLOCK_H
 
 
 ## Середина этажа `i`; башня качается сильнее к верху.
@@ -306,6 +316,20 @@ func _draw() -> void:
 	var jelly := Jelly.on()
 	# Стол под башней.
 	var table := Rect2(size.x / 2.0 - RANGE - 120.0, size.y - BASE_BOTTOM, 2.0 * RANGE + 240.0, 22.0)
+	if _stage:
+		_stage.begin_frame()
+		table.position.y += _camera_rise
+		_stage.plate(table,Style.INK_3,28,-80)
+		for i in floors_w.size():
+			_draw_slab(_floor_center(i),floors_w[i],i)
+		if _block != null:
+			_draw_slab(_block_center(),block_w,floors_w.size())
+		_stage.end_frame()
+		for scrap in _scraps:
+			(scrap[0] as JellyShape).draw(self,Style.INK_3)
+		_draw_dots()
+		draw_mistakes(misses)
+		return
 	Style.flat(Style.SURFACE_2, Style.R_PILL, Color.TRANSPARENT, 0).draw(ci, table)
 	# Этажи.
 	for i in _shapes.size():
@@ -345,3 +369,16 @@ func _draw_dots() -> void:
 			r *= 1.3
 		r *= clampf(1.0 + _dots[i].value, 0.5, 1.8)
 		draw_dot(Vector2(x0 + i * DOT_GAP, y), r, c)
+
+
+func _draw_slab(center: Vector2, width: float, index: int) -> void:
+	var rect := Rect2(center-Vector2(width,BLOCK_H)/2,Vector2(width,BLOCK_H))
+	var color := _floor_color(index)
+	var tint := Color(color, 0.32) if index > 0 else color.lerp(Style.BG, 0.55)
+	var back := Vector2(17, -12)
+	_stage.block(rect,tint,32,index*2,back)
+	draw_line(rect.position,rect.position+back,Color(color,0.48),1.5,true)
+	draw_line(rect.position+back,rect.position+back+Vector2.RIGHT*width,Color(color,0.58),1.5,true)
+	draw_rect(rect,color,false,2)
+	for x in range(14,int(width)-4,24):
+		draw_line(rect.position+Vector2(x,6),rect.position+Vector2(x+5,6),color,2)
