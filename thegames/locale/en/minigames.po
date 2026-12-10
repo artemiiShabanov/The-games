@@ -734,14 +734,14 @@ msgstr "Run trace"
 msgid "Архив тестов студии… ОК"
 msgstr "Studio test archive… OK"
 
-msgid "Автопроверка завершена. Нужен ручной прогон."
-msgstr "Automatic checks complete. Manual run required."
+msgid "Проверка технологии. Нужен ручной прогон."
+msgstr "Technology check. Manual run required."
 
 msgid "Сборка запущена…"
 msgstr "Build started…"
 
-msgid "Пока компилируется игра, есть время на одну партию."
-msgstr "While the game compiles, there’s time for a round."
+msgid "Жанровый тест сборки. Время на одну партию."
+msgstr "Genre test for this build. Time for one round."
 
 msgid "Ручной прогон"
 msgstr "Manual test"

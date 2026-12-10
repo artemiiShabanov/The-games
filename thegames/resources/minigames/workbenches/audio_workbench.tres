@@ -42,6 +42,14 @@ point_count = 2
 _data = [Vector2(0, 0.95), 0.0, 0.0, 1, 1, Vector2(1, 0.95), 0.0, 0.0, 1, 1]
 point_count = 2
 
+[sub_resource type="Curve" id="Curve_tune_weight"]
+_data = [Vector2(0, 0.35), 0.0, 0.0, 0, 0]
+point_count = 1
+
+[sub_resource type="Curve" id="Curve_false_note_cost"]
+_data = [Vector2(0, 0.5), 0.0, 0.0, 0, 0]
+point_count = 1
+
 [resource]
 script = ExtResource("1_def")
 id = &"audio_workbench"
@@ -53,6 +61,8 @@ time_seconds = 34.0
 scene = ExtResource("2_scene")
 inputs = Array[StringName]([&"action_a", &"move_left", &"move_right", &"move_up", &"move_down"])
 params = Dictionary[StringName, Curve]({
+&"false_note_cost": SubResource("Curve_false_note_cost"),
+&"tune_weight": SubResource("Curve_tune_weight"),
 &"bpm": SubResource("Curve_bpm"),
 &"coarse_speed": SubResource("Curve_coarse_speed"),
 &"fine_step": SubResource("Curve_fine_step"),

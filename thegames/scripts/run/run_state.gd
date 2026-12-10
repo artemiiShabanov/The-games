@@ -375,7 +375,6 @@ func start_development(config: GameConfig) -> GameRecord:
 	record.cost = config.total_cost()
 	_apply_contracts(record)
 	last_plan = SprintPlanner.release_plan(minigames, rng, last_first)
-	record.arcade_slot = last_plan.size()-1
 	if last_plan.size() > 0:
 		last_first = last_plan.defs[0].id
 	return record

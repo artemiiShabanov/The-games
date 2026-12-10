@@ -681,14 +681,12 @@ func _seen(def: MinigameDef) -> void:
 
 func _on_sprint_finished(d: MinigameDef, success: bool) -> void:
 	_seen(d)
+	if run.last_plan.is_arcade(_runner.index):
+		# Финальный спринт, сыгранный после обновления, входит в качество старого слота.
+		record.arcade_slot = -1
 	record.add_sprint(success)
 	if not success:
-		var source := d
-		if _runner.index == run.last_plan.manual_slot:
-			source = MinigameDef.new()
-			source.kind = d.kind
-			source.genre = record.genre
-			source.tech = record.tech
+		var source := run.last_plan.bug_source(_runner.index, record.genre, record.tech)
 		run.catalog.apply_fail(source, record, run.rng)
 	_save(&"sprints")
 
@@ -811,7 +809,7 @@ func _on_bugfix_accepted() -> void:
 	var price := run.bugfix_price(record)
 	run.wallet.spend(price, &"bugfix", record.title)
 	_expected_cash -= price
-	var def := Bugfix.pick_minigame(run.minigames, run.rng)
+	var def := Bugfix.pick_minigame(MinigamePool.load_workbenches(), run.rng)
 	_runner = SprintRunner.new()
 	_runner.own_background = false
 	_runner.tuning = run.sprint_tuning

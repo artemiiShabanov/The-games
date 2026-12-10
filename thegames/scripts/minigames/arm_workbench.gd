@@ -11,6 +11,10 @@ const PAD_OFFSETS := [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]
 var _stage := Stage.new()
 var _phase := Phase.SHOW
 var _rounds_done := 0
+var _accepted_keys := 0
+var _best_prefix := 0
+var _replayed_keys := 0
+var _total_keys := 0
 var _sequence: Array[int] = []
 var _stacks: Array[Array] = [[],[],[],[]]
 var _goal: Array[int] = [-1,-1,-1,-1]
@@ -68,6 +72,8 @@ func _on_start() -> void:
 	resized.connect(_layout_stage)
 	_stage.preview(true)
 	_layout_stage()
+	for i in Repeat.ROUNDS:
+		_total_keys += roundi(def.param(&"length", t, 4)) + i
 	_start_round()
 
 
@@ -92,6 +98,7 @@ func _sorted() -> int:
 
 func _start_round() -> void:
 	_sequence.clear()
+	_best_prefix = 0
 	var length := roundi(def.param(&"length", t, 4)) + _rounds_done
 	for i in length:
 		var key := rng.randi_range(0,4)
@@ -155,6 +162,7 @@ func _press(key: int) -> void:
 		_preview_move(key)
 		if key != _sequence[_step]:
 			mistakes += 1
+			_replayed_keys += _sequence.size()
 			_phase = Phase.MISS
 			_next = elapsed + 1.0
 			_message = tr("Шаг %d: нажато %s, нужно %s. Повтор серии.") % [
@@ -163,8 +171,11 @@ func _press(key: int) -> void:
 			return
 		else:
 			_step += 1
+			_best_prefix = maxi(_best_prefix, _step)
 			if _step == _sequence.size():
 				_rounds_done += 1
+				_accepted_keys += _sequence.size()
+				_best_prefix = 0
 				_phase = Phase.CONFIRM
 				_fade = elapsed + Repeat.ROUND_PAUSE
 				_next = _fade
@@ -216,7 +227,13 @@ func _countdown_active() -> bool:
 
 
 func _score() -> float:
-	return 0.5 * (_rounds_done / float(Repeat.ROUNDS) + _sorted()/4.0)
+	var calibration := float(_accepted_keys + _best_prefix) / (_total_keys + _replayed_keys)
+	return lerpf(_sorted() / 4.0, calibration, def.param(&"calibration_weight", t, 0.4))
+
+
+func summary() -> String:
+	return "keys=%d/%d; replayed=%d; sorted=%d/4" % [
+			_accepted_keys + _best_prefix, _total_keys, _replayed_keys, _sorted()]  # i18n: skip
 
 
 func _bot_step(_delta: float) -> bool:

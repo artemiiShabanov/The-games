@@ -16,6 +16,12 @@ func open(difficulty: float, seed_value: int, index: int, max_steps: int) -> voi
 	if path.size() > max_steps + 1:
 		exit_cell = path[max_steps]
 		_place_switches()
+	maze_path = maxi(1, mini(path.size() - 1, max_steps))
+
+
+func quality() -> float:
+	var left := _path_to_exit().size() - 1
+	return clampf(float(maze_path - left) / (maze_path + bumps), 0.0, 1.0)
 
 
 func step(delta: float) -> void:

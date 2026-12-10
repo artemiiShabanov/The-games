@@ -177,9 +177,10 @@ func _run_sprint(def: MinigameDef) -> void:
 	var score: float = await _minigame.finished
 	AutoTest.end_hand()
 	var arcade := plan.is_arcade(index)
-	var success := arcade or roll_clean(score, seed_base + index)
+	var success := roll_clean(score, seed_base + index)
+	var source := plan.bug_source(index, stats_context.get("genre", def.genre), stats_context.get("tech", def.tech))
 	MinigameStats.record(_minigame, stats_context, index + 1, plan.size(), seed_base + index,
-			0.0 if arcade else tuning.bug_chance(score, bug_mult), not success)
+			tuning.bug_chance(score, bug_mult), not success, source)
 	scores.append(score)
 	results.append(success)
 	sprint_scored.emit(def, score, success)
@@ -376,9 +377,9 @@ func _make_queue_card(def: MinigameDef) -> Control:
 		detail.add_child(_queue_label(help, 18, Style.INK_2))
 	layout.add_child(HSeparator.new())
 	if index == plan.manual_slot or plan.is_arcade(index):
-		var log_text := tr("Архив тестов студии… ОК") + "\n" + tr("Автопроверка завершена. Нужен ручной прогон.")
+		var log_text := tr("Архив тестов студии… ОК") + "\n" + tr("Проверка технологии. Нужен ручной прогон.")
 		if plan.is_arcade(index):
-			log_text = tr("Сборка запущена…") + "\n" + tr("Пока компилируется игра, есть время на одну партию.")
+			log_text = tr("Сборка запущена…") + "\n" + tr("Жанровый тест сборки. Время на одну партию.")
 		var log_view := _queue_label(log_text, 22, Style.INK)
 		log_view.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		detail.add_child(log_view)

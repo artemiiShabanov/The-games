@@ -22,13 +22,11 @@
     python3 tools/player_sim.py --trace --hands=mid --hire=all --seed=3
                                                     один забег по релизам
 
-Допущения модели (не замер): кривая «сложность → ошибки» линейная, порог ошибок мини-игры
-случайный из распределения порогов двадцати мини-игр, вставки кроме спасения и концовок это
-средняя сумма за релиз, ставка на критиков не играется, первая встреча мини-игры на сложности 0
-не учитывается.
+Допущения модели: см. docs/specs/minigame_balance_validation.md. По умолчанию игрок уже
+знаком со всеми играми, --new-profile воспроизводит первый показ каждой задачи на t=0.
+Ставка на критиков не играется, денежные вставки заменены средним доходом за релиз.
 """
 import copy
-import math
 import random
 import re
 import sys
@@ -36,6 +34,7 @@ import zlib
 from pathlib import Path
 
 import model_run as M
+import minigame_balance as B
 
 RES = Path(__file__).resolve().parent.parent / "thegames" / "resources"
 GENRES, TECHS, ALL_SETTINGS = M.GENRES, M.TECHS, M.ALL_SETTINGS
@@ -43,8 +42,6 @@ ROLES = ["programmer", "sound", "controls", "artist", "designer", "manager", "te
 ASPECT_ROLES = 5
 MANAGER, TESTER, LEAD, PRODUCER, ANALYST = 5, 6, 7, 8, 9
 GRADES = ["junior", "middle", "senior"]
-# Пороги ошибок двадцати мини-игр (`const GRACE`), у четырёх без порога взят 2.
-GRACES = [1] * 7 + [2] * 8 + [3] * 4 + [4]
 # Доля зрелищных багов в каталоге.
 SPECTACULAR_SHARE = 7.0 / 18.0
 ENDINGS = ["bankruptcy", "sale", "corporation", "legend"]
@@ -79,7 +76,7 @@ def base_params():
         # Допущения самой модели.
         # `staff_rule`: 0 как в игре сейчас (специалист снижает сложность мини-игр своего
         # аспекта), 1 специалист снижает шанс бага в них на свою долю (решение 2026-11-20).
-        "model": {"events_avg": float(M.EVENTS_AVG), "events_from": 3, "staff_rule": 0},
+        "model": {"events_avg": float(M.EVENTS_AVG), "events_from": 3, "staff_rule": 0, "new_profile": 0, "score_bias": 0.0},
     }
 
 
@@ -129,7 +126,8 @@ CURVE = "threshold"
 def set_curve(name):
     global CURVE
     CURVE = name
-    for hands in HANDS:
+    for index, hands in enumerate(HANDS):
+        HANDS[hands]["level"] = index
         HANDS[hands]["t0"] = THRESHOLDS[hands]
         if name in CURVES:
             HANDS[hands]["err_start"], HANDS[hands]["err_end"] = CURVES[name][hands]
@@ -202,6 +200,7 @@ class Run:
     def __init__(self, P, hands, hire, rng, trace=False):
         self.P, self.h, self.hire_mode, self.rng, self.trace = P, hands, hire, rng, trace
         E, S, R = P["economy"], P["success"], P["run"]
+        self.seen_tasks = set() if P["model"]["new_profile"] else set(B.SCENARIOS)
         self.cash = int(E["start_cash"])
         self.upkeep = int(E["upkeep_base"])
         self.rep = 0.0
@@ -301,35 +300,42 @@ class Run:
     def progress(self):
         return min(max((self.release - 1) / max(self.cap - 1, 1), 0.0), 1.0)
 
-    def bug_chance(self, t, tech):
-        """Шанс бага мини-игры на сложности `t`: ошибки по Пуассону, порог и цена ошибки из игры."""
-        SP, h = self.P["sprints"], self.h
-        lam = errors_mean(h, t)
-        n = poisson(self.rng, lam)
-        grace = self.rng.choice(GRACES)
-        chance = SP["mistake_soft"] * min(n, grace) + SP["mistake_hard"] * max(n - grace, 0)
-        return min(chance, 1.0) * SP["bug_mult_by_tech"][tech]
+    def bug_chance(self, task, t, tech):
+        """One performance sample and the game's risk curve, before the independent bug roll."""
+        if task not in self.seen_tasks:
+            self.seen_tasks.add(task)
+            t = 0.0
+        points = self.P["sprints"]["bug_risk_by_quarter"]
+        multiplier = self.P["sprints"]["bug_mult_by_tech"][tech]
+        planning = HANDS[self.h["planning"]] if "planning" in self.h else self.h
+        weight = B.SCENARIOS[task][1]
+        # An extra typical mistake costs ~7.5 points of normalized score.
+        # This is a sensitivity assumption; measured score takes its place in game.
+        loss = .075 * (weight * (errors_mean(self.h, t) - errors_mean(self.h, .60))
+                       + (1 - weight) * (errors_mean(planning, t) - errors_mean(planning, .60)))
+        score = B.sample_score(task, self.h["level"], planning["level"],
+                               loss - self.P["model"]["score_bias"], self.rng)
+        return B.score_to_risk(score, points, multiplier)
 
     def develop(self, tech):
-        """Семь спринтов: пять аспектных, жанровая и технологическая. Возвращает число багов."""
+        """Five distinct aspects, one early manual check and one different final check."""
         R, SP = self.P["run"], self.P["sprints"]
         pr = self.progress()
         t_run = R["t_start"] + (1.0 - R["t_start"]) * pr
         t_owner = R["t_start"] + (max(R["t_owner_max"], R["t_start"]) - R["t_start"]) * pr
-        kinds = list(range(ASPECT_ROLES)) + [-1, -1]
-        self.rng.shuffle(kinds)
-        n = int(self.P["economy"]["sprints_by_tech"][tech])
+        tasks = B.release_plan(self.rng)
         bugs = 0
-        for i in range(n):
-            k = kinds[i % len(kinds)]
-            ease = 0.0 if k < 0 else share(self.P, self.staff, k)
+        for i, task in enumerate(tasks):
+            ease = share(self.P, self.staff, B.ASPECTS.index(task)) if task in B.ASPECTS else 0.0
             by_chance = self.P["model"]["staff_rule"] >= 1
-            t = t_owner if k < 0 else (t_run if by_chance else t_run * (1.0 - ease))
+            base = t_run if task in B.ASPECTS else t_owner
+            t = base if by_chance else base * (1.0 - ease)
             if t > 0.0:
                 t = min(t + SP["chain_t_step"] * i, 1.0)
-            if self.rng.random() < self.bug_chance(t, tech) * ((1.0 - ease) if by_chance else 1.0):
+            chance = self.bug_chance(task, t, tech)
+            if self.rng.random() < chance * ((1.0 - ease) if by_chance else 1.0):
                 bugs += 1
-        return n, bugs
+        return len(tasks), bugs
 
     # Выбор игры.
     def options(self):
@@ -438,10 +444,11 @@ class Run:
             if bugs <= 0 or self.cash < price:
                 break
             self.cash -= price
-            ease = share(P, self.staff, rng.randrange(ASPECT_ROLES))
+            role = rng.randrange(ASPECT_ROLES)
+            ease = share(P, self.staff, role)
             by_chance = P["model"]["staff_rule"] >= 1
             t_fix = (P["run"]["t_start"] + (1.0 - P["run"]["t_start"]) * self.progress()) * (1.0 if by_chance else 1.0 - ease)
-            if rng.random() >= self.bug_chance(t_fix, opt["t"]) * ((1.0 - ease) if by_chance else 1.0):
+            if rng.random() >= self.bug_chance(B.ASPECTS[role], t_fix, opt["t"]) * ((1.0 - ease) if by_chance else 1.0):
                 bugs -= (bugs + 1) // 2
         spectacular = sum(1 for _ in range(bugs) if rng.random() < SPECTACULAR_SHARE)
         c, p0, v, viral, d = self.outcome(opt, q, bugs, spectacular, True)
@@ -599,17 +606,6 @@ class Run:
                 return result
 
 
-def poisson(rng, lam):
-    if lam <= 0.0:
-        return 0
-    limit, k, p = math.exp(-lam), 0, 1.0
-    while True:
-        p *= rng.random()
-        if p <= limit:
-            return k
-        k += 1
-
-
 # --- Прогоны -------------------------------------------------------------------------------
 
 def simulate(P, hands, hire, runs=1500, seed=1):
@@ -637,6 +633,7 @@ def simulate(P, hands, hire, runs=1500, seed=1):
         out[e + "_score"] = scores[e] / count[e] if count[e] else 0.0
     for k in total:
         out[k] = total[k] / runs
+    out["early_bankruptcy"] = early / runs
     out["premium"] = out["corporation"] + out["legend"]
     return out
 
@@ -695,7 +692,7 @@ def score_rows(rows, verbose=True):
     miss("слабые: банкротство", avg("weak", "bankruptcy", HIRES), 0.90, 1.0, 2.0)
     miss("слабые: банкрот не раньше релиза", avg("weak", "bankruptcy_at", HIRES), 4.0, 99.0, 0.1)
     # Средние: около 40 % банкротств до капа.
-    miss("средние: банкротство", avg("mid", "bankruptcy"), 0.35, 0.45, 2.0)
+    miss("средние: банкротство до капа", avg("mid", "early_bankruptcy"), 0.35, 0.45, 2.0)
     # Сильные: премиальные концовки достижимы, но в половине забегов.
     miss("сильные: корпорация или легенда", avg("strong", "premium"), 0.45, 0.55, 2.0)
     miss("сильные: корпорация бывает", avg("strong", "corporation"), 0.10, 1.0, 1.0)
@@ -732,6 +729,7 @@ CHECK_START_RESCUED, CHECK_START_SPREAD = 0.5, 0.35
 
 def check(P):
     """Шаг ci: цели баланса по рукам и найму и ровность стартовых технологий."""
+    B.check_roster(RES / "minigames")
     ok = True
     rows = [simulate(P, hands, hire, CHECK_RUNS, CHECK_SEED) for hands in HANDS for hire in HIRES]
     distance = score_rows(rows, verbose=False)
@@ -766,8 +764,15 @@ def main():
         return default
 
     set_curve(opt("curve", "threshold"))
+    business = opt("business", "")
+    if business:
+        strategy = HANDS[business]
+        for profile in HANDS.values():
+            profile.update(savvy=strategy["savvy"], ending=strategy["ending"])
     sets = [args[i + 1] for i, a in enumerate(args) if a == "--set" and i + 1 < len(args)]
     P = apply_sets(base_params(), sets)
+    if "--new-profile" in args:
+        P["model"]["new_profile"] = 1
     runs, seed = int(opt("runs", 1500)), int(opt("seed", 1))
     hands_list = [opt("hands", "")] if opt("hands", "") else list(HANDS)
     hire_list = [opt("hire", "")] if opt("hire", "") else HIRES

@@ -59,6 +59,7 @@ intro_seconds = 1.5
 intro_min_seconds = 0.6
 result_seconds = 0.4
 studio_seconds = 1.0
+bug_risk_by_quarter = PackedFloat32Array(0.96, 0.87, 0.54, 0.11, 0.05)
 clean_score = 0.95
 bug_score = 0.45
 mistake_soft = 0.06

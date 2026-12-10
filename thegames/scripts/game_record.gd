@@ -10,6 +10,7 @@ extends Resource
 ## Сид уровня демки: плейтест, лента и галерея показывают один уровень.
 @export var seed: int = 0
 @export var bug_ids: Array[StringName] = []
+## Записи прежней версии исключали бесплатную партию из качества релиза.
 @export var arcade_slot := -1
 @export var sprint_results: Array[bool] = []
 ## Франшиза: номер части (1 новая игра), ремейк и родитель для сиквела и ремейка (#24).

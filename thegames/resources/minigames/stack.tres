@@ -5,7 +5,7 @@
 
 [sub_resource type="Curve" id="Curve_jlicf"]
 _limits = [0.99, 1074.4, 0.0, 1.0]
-_data = [Vector2(0, 688.4), 0.0, 0.0, 0, 0, Vector2(0.6, 920), 0.0, 0.0, 0, 0, Vector2(1, 1074.4), 0.0, 0.0, 0, 0]
+_data = [Vector2(0, 620), 0.0, 0.0, 0, 0, Vector2(0.6, 765), 0.0, 0.0, 0, 0, Vector2(1, 900), 0.0, 0.0, 0, 0]
 point_count = 3
 
 [sub_resource type="Curve" id="Curve_k3hhe"]
@@ -15,7 +15,7 @@ point_count = 3
 
 [sub_resource type="Curve" id="Curve_ipvwg"]
 _limits = [0, 1, 0.0, 1.0]
-_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.1, 0), 0.0, 0.0, 0, 0, Vector2(0.6, 0.7), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.1, 0), 0.0, 0.0, 0, 0, Vector2(0.6, 0.35), 0.0, 0.0, 0, 0, Vector2(1, 0.65), 0.0, 0.0, 0, 0]
 point_count = 4
 
 [resource]

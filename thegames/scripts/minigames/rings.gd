@@ -8,7 +8,7 @@ extends Minigame
 ## промах стоит времени, а при узких вырезах и таймера. Все три
 ## выреза под стрелкой: засов выезжает по каналу, замок щёлкает, следующий замок с новыми
 ## кольцами. 3 замка за 20 с. Счёт (2026-11-18): доля открытого (замки и вставшие кольца
-## текущего) минус штраф по порогу `GRACE` за каждый клин; клины крестиками справа сверху.
+## текущего), каждый клин увеличивает число попыток; клины крестиками справа сверху.
 ## Параметры от `t` в `resources/minigames/rings.tres`: speed (скорость вращения, °/с; у колец
 ## множители `SPEED_MULTS` в случайном порядке), gap (ширина выреза, °), reverse (вероятность,
 ## что кольцо крутится против часовой).
@@ -42,10 +42,6 @@ const DOT_R := 12.0
 const DOT_GAP := 44.0
 ## Бот WIN: не раньше этого после подсветки кольца; ошибка до такой доли полувыреза.
 const BOT_READY := 0.25
-## Счёт: клин стоит столько. Еле открыть три замка к таймеру это три-четыре клина, около 0,7.
-## Сколько ошибок стоят мало (`Minigame.mistake_loss`, 2026-11-19): каждая следующая резко
-## поднимает шанс бага.
-const GRACE := 2
 const BOT_ERROR := 0.5
 
 var speed := 180.0
@@ -60,6 +56,7 @@ var angle: Array[float] = []
 var spin: Array[float] = []
 var ring_state: Array[RingState] = []
 var jam_time: Array[float] = []
+var best_rings := 0
 var active := 0
 var active_time := 0.0
 var locks := 0
@@ -117,6 +114,7 @@ func _on_start() -> void:
 ## Новый замок: вырезы вдали от стрелки, скорости колец перемешаны, направления по `reverse`.
 func _new_lock() -> void:
 	phase = Phase.PLAY
+	best_rings = 0
 	phase_time = 0.0
 	active = 0
 	active_time = 0.0
@@ -179,6 +177,7 @@ func _stop(i: int, at: float) -> void:
 			_wob[i].kick(5.0)
 			_hub.poke(80.0)
 		active += 1
+		best_rings = maxi(best_rings, active)
 		active_time = 0.0
 		_bot_err = _bot_rng.randf_range(-BOT_ERROR, BOT_ERROR) * gap / 2.0
 		if active >= RINGS:
@@ -233,8 +232,13 @@ func _on_tick(delta: float) -> void:
 
 ## Счёт: открытые замки и вставшие кольца текущего по доле, минус клины.
 func _score() -> float:
-	var progress := (locks + (float(active) / RINGS if locks < LOCKS else 0.0)) / LOCKS
-	return progress - mistake_loss(jams, GRACE)
+	mistakes = jams
+	var earned := locks * RINGS + (best_rings if phase == Phase.PLAY else 0)
+	return float(earned) / (LOCKS * RINGS + jams)
+
+
+func summary() -> String:
+	return "замков %d из %d, колец в текущем %d, клинов %d" % [locks, LOCKS, best_rings if phase == Phase.PLAY else 0, jams]  # i18n: skip
 
 
 func _on_finish(_success: bool) -> void:

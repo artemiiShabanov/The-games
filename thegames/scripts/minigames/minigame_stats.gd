@@ -13,7 +13,7 @@ const TEST_PATH := "user://minigame_stats_autotest.jsonl"
 const COLUMNS: Array[String] = [
 	"time", "session", "context", "release", "sprint", "sprints", "genre", "tech", "setting",
 	"minigame", "kind", "owner", "t", "seed", "time_limit", "time_spent", "time_left", "timed_out",
-	"score", "mistakes", "grace", "bug_chance", "bug", "pauses", "input", "bot", "details"]
+	"score", "mistakes", "grace", "bug_chance", "bug", "pauses", "input", "bot", "details", "balance_version"]
 
 ## Выключатель записи (дебаг и тесты).
 static var enabled := true
@@ -28,11 +28,14 @@ static func path() -> String:
 ## Строка об одной доигранной мини-игре. `context` от хозяина раннера: `context` (release,
 ## bugfix, test), `release`, `genre`, `tech`, `setting`.
 static func record(minigame: Minigame, context: Dictionary, sprint: int, sprints: int,
-		seed_: int, bug_chance: float, bug: bool) -> void:
+		seed_: int, bug_chance: float, bug: bool, source: MinigameDef = null) -> void:
 	if not enabled or minigame == null or minigame.def == null:
 		return
 	var def := minigame.def
+	if source == null:
+		source = def
 	var row := {
+		"balance_version": 2,
 		"time": Time.get_datetime_string_from_system(false, true),
 		"session": _session_id(),
 		"context": context.get("context", "test"),
@@ -43,8 +46,8 @@ static func record(minigame: Minigame, context: Dictionary, sprint: int, sprints
 		"tech": _key(Game.Tech.keys(), context.get("tech", -1)),
 		"setting": _key(Game.Setting.keys(), context.get("setting", -1)),
 		"minigame": String(def.id),
-		"kind": _key(MinigameDef.Kind.keys(), def.kind),
-		"owner": _owner(def),
+		"kind": _key(MinigameDef.Kind.keys(), source.kind),
+		"owner": _owner(source),
 		"t": snappedf(minigame.t, 0.001),
 		"seed": seed_,
 		"time_limit": snappedf(minigame.time_limit, 0.01),

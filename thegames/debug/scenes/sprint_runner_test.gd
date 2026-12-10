@@ -77,22 +77,20 @@ func _ready() -> void:
 		_run_plan()
 
 
-func _on_sprint_finished(d: MinigameDef, success: bool) -> void:
+func _on_sprint_finished(_def: MinigameDef, success: bool) -> void:
 	_finished += 1
 	record.add_sprint(success)
 	if not success:
-		# Запись пополняется после карточки результата: штамп должен показать новый баг.
-		catalog.apply_fail.call_deferred(d, record)
+		catalog.apply_fail(runner.plan.bug_source(runner.index, record.genre, record.tech), record)
 
 
 func _run_plan() -> void:
 	single = false
 	record = GameRecord.create(Game.Genre.PLATFORMER, Game.Tech.BIT8, Debug.minigame_seed, "Тест раннера")
+	runner.stats_context = {"genre": record.genre, "tech": record.tech}
 	var rng := RandomNumberGenerator.new()
 	rng.seed = Debug.minigame_seed
 	var plan := SprintPlanner.release_plan(pool,rng) if release_queue else SprintPlanner.plan(8, Game.Genre.PLATFORMER, Game.Tech.BIT8, pool, tuning, rng)
-	if release_queue:
-		record.arcade_slot = plan.size()-1
 	if AutoTest.enabled:
 		AutoTest.note("plan: %s" % [plan.ids()])
 	runner.run(plan, Debug.minigame_t, true, Debug.minigame_seed * 1000, "Тест раннера")
@@ -131,9 +129,8 @@ func _check(results: Array[bool]) -> void:
 	match _check_phase:
 		0:
 			_expect(results.size() == n, "%s WIN: %d результатов, не %d" % [what, results.size(), n])
-			_expect(not results.has(false), "%s WIN: есть провал %s" % [what, results])
 			_expect(_started == n and _finished == n, "WIN: сигналов %d/%d" % [_started, _finished])
-			_expect(_scores.size() == n and _scores.min() >= tuning.clean_score, "%s WIN: счёт %s ниже чистого %.2f" % [what, _scores, tuning.clean_score])
+			_expect(_scores.size() == n and _scores.min() >= tuning.clean_score, "%s WIN: счёт %s ниже контрольного %.2f" % [what, _scores, tuning.clean_score])
 			AutoTest.note("%s WIN: счёт %s" % [what, _scores])
 			_scores.clear()
 			_check_phase = 1
@@ -144,28 +141,18 @@ func _check(results: Array[bool]) -> void:
 				_run_plan()
 		1:
 			_expect(results.size() == n, "%s LOSE: %d результатов, не %d" % [what, results.size(), n])
-			_expect((results.count(true) == 1 and results[-1]) if record.arcade_slot >= 0 else not results.has(true), "%s LOSE: есть успех %s" % [what, results])
 			_expect(_started == 2 * n and _finished == 2 * n, "LOSE: сигналов %d/%d" % [_started, _finished])
-			_expect(_scores.size() == n and _scores.max() <= tuning.bug_score, "%s LOSE: счёт %s выше верного бага %.2f" % [what, _scores, tuning.bug_score])
+			_expect(_scores.size() == n and _scores.max() <= tuning.bug_score, "%s LOSE: счёт %s выше контрольного %.2f" % [what, _scores, tuning.bug_score])
 			AutoTest.note("%s LOSE: счёт %s" % [what, _scores])
-			# Журнал статистики: по строке на каждую сыгранную мини-игру, WIN без бага, LOSE с багом.
 			var stats := MinigameStats.rows()
 			_expect(stats.size() == 2 * n, "статистика: строк %d, не %d" % [stats.size(), 2 * n])
-			if stats.size() == 2 * n:
-				var first: Dictionary = stats[0]
-				var last: Dictionary = stats[2 * n - 1]
-				_expect(not first["bug"] and bool(last["bug"]) == (record.arcade_slot < 0) and float(last["score"]) <= tuning.bug_score
-						and String(last["minigame"]) != "" and float(last["time_spent"]) > 0.0
-						and int(last["sprints"]) == n, "статистика: %s … %s" % [first, last])
-			if not single and not release_queue:
-				# План из 8 провалов платформера × 8-bit даёт ровно восемь багов: по одному на пять
-				# аспектов, второй баг графики за её второй спринт (#38), баг жанра и баг
-				# технологии 8-bit (#37).
-				var want: Array[StringName] = [&"frame_drops", &"audio_stutter", &"sticky_input", &"pink_placeholders", &"unreachable_coins", &"wild_physics", &"sprite_flicker", &"alien_palette"]
-				for id in want:
-					_expect(record.has_bug(id), "LOSE: в записи нет бага %s: %s" % [id, record.bug_ids])
-				_expect(record.bug_ids.size() == want.size(), "LOSE: багов %d, не %d: %s" % [record.bug_ids.size(), want.size(), record.bug_ids])
-				_expect(is_equal_approx(record.quality(), 0.0), "LOSE: качество %.2f, не 0" % record.quality())
+			for row in stats:
+				var p := tuning.bug_chance(float(row.score), runner.bug_mult)
+				_expect(absf(float(row.bug_chance) - p) < 0.002, "статистика: вероятность %s" % row)
+			for i in results.size():
+				_expect(results[i] == runner.roll_clean(_scores[i], runner.seed_base + i), "розыгрыш слота %d" % i)
+			_expect(record.bug_ids.size() == results.count(false), "баги по результатам %s" % [record.bug_ids])
+			_expect(is_equal_approx(record.quality(), float(results.count(true)) / n), "качество по всем спринтам")
 			_check_phase = 2
 			AutoTest.bot_mode = AutoTest.BotMode.WIN
 			AutoTest.fulfill("sprint runner checks")

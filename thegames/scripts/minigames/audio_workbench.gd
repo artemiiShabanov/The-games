@@ -411,8 +411,16 @@ func _tick_playback() -> void:
 func _score() -> float:
 	var tuning := _progress() if stage == Stage.MONITOR else _tune_score
 	mistakes = _wrong_adjustments + _false_presses + _partial_hits + _notes.size() - _hits
-	var played := clampf((_hit_points - _false_presses) / _notes.size(), 0.0, 1.0)
-	return 0.35 * tuning + 0.65 * played
+	# A wrong adjustment costs one fine step relative to the original offset.
+	var tune_precision := _start_error / (_start_error + _wrong_adjustments * _fine_step)
+	var false_cost := def.param(&"false_note_cost", t, 0.5)
+	var played := clampf((_hit_points - _false_presses * false_cost) / _notes.size(), 0.0, 1.0)
+	return lerpf(played, tuning * tune_precision, def.param(&"tune_weight", t, 0.35))
+
+
+func summary() -> String:
+	return "tune=%.2f; wrong_tune=%d; note_points=%.2f/%d; false=%d" % [
+			_progress(), _wrong_adjustments, _hit_points, _notes.size(), _false_presses]  # i18n: skip
 
 
 func _on_finish(_success: bool) -> void:

@@ -35,6 +35,10 @@ step "cover_test" sh tools/autotest.sh --scene=cover_test --frames=60
 step "studio_test" sh tools/autotest.sh --scene=studio_test --frames=600
 step "studio_backdrop_test" sh tools/autotest.sh --scene=studio_backdrop_test --frames=30
 step "bugfix_test" sh tools/autotest.sh --scene=bugfix_test --time-scale=4 --frames=3000
+step "release bug sources and risk" sh tools/autotest.sh --scene=sprint_plan_test --frames=180
+step "workbench partial scores" sh tools/autotest.sh --scene=workbench_scores_test --frames=60
+step "arcade partial scores" "${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}" --headless --path thegames -s debug/tools/check_arcade_scores.gd
+step "release queue" sh tools/autotest.sh --scene=sprint_runner_test --release-queue --frames=38000
 step "sprint plan" sh tools/autotest.sh --scene=sprint_runner_test --time-scale=4 --frames=6500
 step "demo bugs" sh tools/autotest.sh --scene=demo_test --bugs --frames=3000
 step "minigame mash" sh tools/autotest.sh --scene=sprint_runner_test --minigame=mash --frames=1500

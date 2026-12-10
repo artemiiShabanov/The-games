@@ -3,6 +3,7 @@ extends MinigameDef
 ## Номинал, масть, направленный множитель (1 — без эффекта), уровень карты.
 @export var cards: Array[Vector4i] = []
 @export var opening_hand := 4
+@export var chain_limit := 16
 @export var suit_percent := 160
 @export var value_percent := 200
 @export var redraw_seconds := 2.0

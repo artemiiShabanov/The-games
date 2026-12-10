@@ -88,7 +88,17 @@ func _points() -> int:
 
 
 func _score() -> float:
-	return _points()/9.0
+	var points := _points()
+	mistakes = COUNT - shots
+	for i in shots:
+		if _value(positions[i]) == 0:
+			mistakes += 1
+	var remaining := 1.0 - float(points) / (3 * COUNT)
+	return 1.0 - remaining * remaining
+
+
+func summary() -> String:
+	return "бросков %d из %d, очков %d из %d" % [shots, COUNT, _points(), 3 * COUNT]  # i18n: skip
 
 
 func _bot_step(delta: float) -> bool:

@@ -21,6 +21,10 @@ point_count = 2
 _data = [Vector2(0, 1), -2.0, -2.0, 1, 1, Vector2(0.5, 0), 0.0, 0.0, 0, 1, Vector2(1, 0), 0.0, 0.0, 1, 1]
 point_count = 3
 
+[sub_resource type="Curve" id="Curve_search_weight"]
+_data = [Vector2(0, 0.25), 0.0, 0.0, 0, 0]
+point_count = 1
+
 [resource]
 script = ExtResource("1_def")
 id = &"graphics_workbench"
@@ -32,6 +36,7 @@ time_seconds = 45.0
 scene = ExtResource("2_scene")
 inputs = Array[StringName]([&"move_up", &"move_down", &"move_left", &"move_right", &"action_a"])
 params = Dictionary[StringName, Curve]({
+&"search_weight": SubResource("Curve_search_weight"),
 &"colors": SubResource("Curve_colors"),
 &"size": SubResource("Curve_size"),
 &"slack": SubResource("Curve_slack"),

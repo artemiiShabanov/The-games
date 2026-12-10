@@ -1,8 +1,7 @@
 extends Minigame
 ## «Прыгай» (runner, платформер), каталог `docs/specs/minigames_catalog.md`.
 ## Точка бежит сама по линии, A прыжок, высота по длине нажатия (отпустил раньше: короче),
-## впереди ямы и столбики. Добежать до конца дорожки. Счёт (2026-11-18): доля пробежанной
-## дорожки минус штраф по порогу `GRACE` за каждое падение, предела падений нет. Хитбоксы
+## впереди ямы и столбики. Счёт — доля самостоятельно пройденных препятствий. Хитбоксы
 ## меньше картинки, чтобы прощать касания (плейтест 2026-11-05). С `t` препятствия плотнее, появляются широкие ямы и столбики
 ## подряд. Абстрактно, в стиле оболочки: линия, круг, прямоугольники.
 ## Параметры от `t` в `resources/minigames/runner.tres`: speed, gap, combo_share.
@@ -13,13 +12,10 @@ class Obstacle:
 	var kind := Kind.PIT
 	var x := 0.0
 	var w := 100.0
+	var assisted := false
 
 ## 12,5 с оценки 2026-11-18 («длинно»: 16 с дорожки), запас таймера под падения прежний.
 const RUN_SECONDS := 12.5
-## Счёт: падение стоит столько. Прежний «еле прошёл» это одно падение, 0,8.
-## Сколько ошибок стоят мало (`Minigame.mistake_loss`, 2026-11-19): каждая следующая резко
-## поднимает шанс бага.
-const GRACE := 1
 const DOT_R := 28.0
 const DOT_SCREEN_X := 0.3
 const JUMP_DISTANCE := 300.0
@@ -226,8 +222,7 @@ func _on_tick(delta: float) -> void:
 				_arcs[-1] = points
 	if _stage:
 		_paths[-1].append(Vector2(minf(world_x,track_length),dot_y))
-	if safe_left <= 0.0:
-		_check_collisions()
+	_check_collisions()
 	if world_x >= track_length:
 		reached = true
 		_finish_sound.play()
@@ -236,10 +231,9 @@ func _on_tick(delta: float) -> void:
 	queue_redraw()
 
 
-## Счёт: доля дорожки минус падения.
-## Итог для сцены оценки мини-игр (`minigame_rating_test`).
+## Итог для статистики и сцены оценки мини-игр.
 func summary() -> String:
-	return "дорожка %.0f %%, падений %d" % [100.0 * clampf(world_x / track_length, 0.0, 1.0), falls]  # i18n: skip
+	return "препятствий %d из %d, падений %d" % [_cleared(), obstacles.size(), falls]  # i18n: skip
 
 
 func _countdown_active() -> bool:
@@ -255,9 +249,17 @@ func _on_time_limit_reached() -> void:
 		super()
 
 
+func _cleared() -> int:
+	var cleared := 0
+	for obstacle in obstacles:
+		if not obstacle.assisted and world_x >= obstacle.x + obstacle.w:
+			cleared += 1
+	return cleared
+
+
 func _score() -> float:
-	var progress := 1.0 if reached else clampf(world_x / track_length, 0.0, 1.0)
-	return progress - mistake_loss(falls, GRACE)
+	mistakes = falls
+	return float(_cleared()) / maxi(1, obstacles.size())
 
 
 func _on_finish(_success: bool) -> void:
@@ -280,18 +282,20 @@ func _bot_step(_delta: float) -> bool:
 
 func _check_collisions() -> void:
 	for o in obstacles:
+		var collided := false
 		match o.kind:
 			Kind.PIT:
 				# Падает, только когда почти вся точка над пустотой.
-				if grounded and world_x > o.x + DOT_R * (1.0 - HIT_R) and world_x < o.x + o.w - DOT_R * (1.0 - HIT_R):
-					_fall(o)
-					return
+				var margin := DOT_R * (1.0 - HIT_R)
+				collided = grounded and world_x > o.x + margin and world_x < o.x + o.w - margin
 			Kind.PILLAR:
 				var hit := DOT_R * HIT_R
-				var pillar_top := -PILLAR_H + 8.0
-				if world_x + hit > o.x + 4.0 and world_x - hit < o.x + o.w - 4.0 and dot_y + hit > pillar_top:
-					_fall(o)
-					return
+				collided = world_x + hit > o.x + 4.0 and world_x - hit < o.x + o.w - 4.0 and dot_y + hit > -PILLAR_H + 8.0
+		if collided:
+			o.assisted = true
+			if safe_left <= 0.0:
+				_fall(o)
+				return
 
 
 func _fall(o: Obstacle) -> void:
@@ -312,6 +316,9 @@ func _fall(o: Obstacle) -> void:
 	for other in obstacles:
 		if other.x > o.x and other.x <= end_x + PIT_LANDING + 1.0 and other.kind == o.kind:
 			end_x = maxf(end_x, other.x + other.w)
+	for other in obstacles:
+		if other.x >= o.x and other.x <= end_x + 60.0:
+			other.assisted = true
 	world_x = end_x + 60.0
 
 

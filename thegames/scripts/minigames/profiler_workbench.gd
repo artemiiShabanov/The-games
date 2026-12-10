@@ -33,6 +33,7 @@ var _routes: Array[int] = []
 var _cleared_routes: Array[int] = []
 var _failed_routes: Array[int] = []
 var _route_bumps := 0
+var _route_points := 0.0
 var _route_index := -1
 var _route_block: Block
 var _route_start := Vector2.ZERO
@@ -50,6 +51,11 @@ func _on_start() -> void:
 	_route_steps = roundi(def.param(&"route_steps", t, 8.0))
 	_transfer_seconds = def.param(&"transfer_seconds", t, 0.66) if Options.motion else 0.12
 	super()
+	# Дополнительное время первого релиза замедляет те же коробки и даёт осмотреть лабиринт.
+	var time_scale := time_limit / def.time_seconds
+	speed /= time_scale
+	_belt_limit *= time_scale
+	_route_seconds *= time_scale
 	# Первые лёгкий и тяжёлый пики знакомят с обоими типами в каждом сиде.
 	_set_shift(2, 1)
 	_set_shift(3, 0)
@@ -203,6 +209,7 @@ func _enter_route(block: Block) -> void:
 
 func _leave_route() -> void:
 	_route_bumps += _route.bumps
+	_route_points += _route.quality()
 	if _route.solved:
 		_cleared_routes.append(_route_index)
 	else:
@@ -224,6 +231,8 @@ func _close_route() -> void:
 
 
 func _on_time_limit_reached() -> void:
+	if _phase == Phase.MAZE:
+		_leave_route()
 	_close_route()
 	_route_layer.queue_redraw()
 	if Debug.skip_cards:
@@ -236,14 +245,25 @@ func _on_time_limit_reached() -> void:
 
 
 func _score() -> float:
-	var unfinished := 0
+	var repaired_cost := 0.0
+	var total_cost := 0.0
+	var correct_presses := 0
 	for i in _profile.size():
-		if _profile[i].shift != 0 or (_routes.has(i) and not _cleared_routes.has(i)):
-			unfinished += 1
-	mistakes = unfinished + wrongs + _route_bumps
-	mistake_grace = GRACE
-	var repaired := 1.0 - _remaining_cost() / maxf(_initial_cost, 1.0)
-	return repaired - _tuning().mistake_loss(wrongs, GRACE)
+		var repaired_steps := _initial_shifts[i] - absi(_profile[i].shift)
+		repaired_cost += repaired_steps * _step_cost[i]
+		total_cost += _initial_shifts[i] * _step_cost[i]
+		correct_presses += repaired_steps
+	mistakes = misses + wrongs + _route_bumps + _routes.size() - _cleared_routes.size()
+	var precision := float(correct_presses) / maxi(1, correct_presses + wrongs)
+	var belt := repaired_cost / maxf(1, total_cost) * precision
+	if _routes.is_empty():
+		return belt
+	return lerpf(belt, _route_points / _routes.size(), def.param(&"route_weight", t, 0.30))
+
+
+func summary() -> String:
+	return "fixed=%d; missed=%d; wrong=%d; route_points=%.2f/%d; bumps=%d" % [
+			fixed_count, misses, wrongs, _route_points, _routes.size(), _route_bumps]  # i18n: skip
 
 
 func _on_finish(_success: bool) -> void:

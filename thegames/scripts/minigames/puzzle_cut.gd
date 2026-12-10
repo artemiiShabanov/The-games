@@ -15,6 +15,7 @@ var pieces: Array[PackedVector2Array] = []
 var left_share := 0.5
 var weighing := -1.0
 var grades: Array[float] = []
+var invalid_cuts := 0
 var speed: float
 var verdict_time: float
 var bot_marks := PackedFloat32Array()
@@ -133,6 +134,7 @@ func _act(direction: int) -> void:
 	else:
 		var parts := _split(first,cursor)
 		if parts.is_empty():
+			invalid_cuts += 1
 			reject = 0.35
 			return
 		if _bounds(parts[0]).get_center().x > _bounds(parts[1]).get_center().x:
@@ -149,7 +151,15 @@ func _countdown_active() -> bool:
 	return weighing < 0
 
 
+func summary() -> String:
+	var percentages: PackedStringArray = []
+	for grade in grades:
+		percentages.append(str(roundi(50.0 * grade)))
+	return "малые доли, %%: %s; неверных разрезов %d" % [", ".join(percentages), invalid_cuts]  # i18n: skip
+
+
 func _score() -> float:
+	mistakes = invalid_cuts
 	var total := 0.0
 	for grade in grades:
 		total += grade

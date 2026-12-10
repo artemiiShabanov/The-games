@@ -154,7 +154,9 @@ func _countdown_active() -> bool:
 
 
 func _score() -> float:
-	return clampf(planted/finish_line,0,1)
+	mistakes = falls
+	var progress := clampf(planted / finish_line, 0.0, 1.0)
+	return progress * time_limit / (time_limit + falls * recovery)
 
 
 func _bot_step(_delta: float) -> bool:
@@ -165,6 +167,10 @@ func _bot_step(_delta: float) -> bool:
 	if AutoTest.bot_mode == AutoTest.BotMode.WIN and phase == Phase.WALK and age >= stride_time*catch_time:
 		_plant()
 	return false
+
+
+func summary() -> String:
+	return "метров %.1f из %.1f, шагов %d, падений %d" % [clampf(planted, 0, finish_line), finish_line, steps, falls]  # i18n: skip
 
 
 func _on_finish(_success: bool) -> void:
@@ -299,5 +305,5 @@ func _draw() -> void:
 			draw_line(mark,mark+Vector2(side*unit*0.035,-2),Color(Style.INK,1-k),3,true)
 	var bar := Rect2(size.x*0.12,size.y*0.91,size.x*0.76,8)
 	draw_rect(bar,Style.INK_3)
-	draw_rect(Rect2(bar.position,Vector2(bar.size.x*_score(),bar.size.y)),Style.INK)
+	draw_rect(Rect2(bar.position,Vector2(bar.size.x*clampf(planted / finish_line, 0.0, 1.0),bar.size.y)),Style.INK)
 	draw_string(Style.mono_font(),bar.position-Vector2(0,10),"%.1f / %.0f m" % [clampf(planted,0,finish_line),finish_line],HORIZONTAL_ALIGNMENT_LEFT,-1,22,Style.INK)

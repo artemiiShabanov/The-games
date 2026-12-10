@@ -13,11 +13,12 @@ extends Resource
 @export var result_seconds := 0.4
 ## Пауза на студию после последнего спринта, перед плейтестом.
 @export var studio_seconds := 1.0
-## Исход спринта по счёту мини-игры (2026-11-18): от `clean_score` и выше бага нет, до
-## `bug_score` и ниже баг точно, между ними шанс бага падает линейно.
+## Шкала потерь счёта старых мини-игр с порогом ошибок.
 @export var clean_score := 0.95
 @export var bug_score := 0.45
-## Цена ошибки в шансе бага (2026-11-19): до порога мини-игры каждая ошибка добавляет
+## Базовый риск при счёте 0, 0.25, 0.5, 0.75 и 1. Между точками линейная интерполяция.
+@export var bug_risk_by_quarter := PackedFloat32Array([0.96, 0.87, 0.54, 0.11, 0.05])
+## Цена ошибки в старой шкале (2026-11-19): до порога мини-игры каждая ошибка добавляет
 ## `mistake_soft`, каждая следующая за порогом `mistake_hard`.
 @export var mistake_soft := 0.06
 @export var mistake_hard := 0.45
@@ -40,9 +41,10 @@ extends Resource
 
 ## Шанс бага по счёту мини-игры 0..1; `mult` это множитель технологии (`bug_mult`).
 func bug_chance(score: float, mult := 1.0) -> float:
-	if clean_score <= bug_score:
-		return 0.0 if score >= clean_score else mult
-	return clampf((clean_score - score) / (clean_score - bug_score), 0.0, 1.0) * mult
+	var last := bug_risk_by_quarter.size() - 1
+	var position := clampf(score, 0.0, 1.0) * last
+	var lower := floori(position)
+	return lerpf(bug_risk_by_quarter[lower], bug_risk_by_quarter[mini(lower + 1, last)], position - lower) * mult
 
 
 ## Множитель шанса бага технологии; без записи в таблице 1.
@@ -50,8 +52,7 @@ func bug_mult(tech: Game.Tech) -> float:
 	return bug_mult_by_tech[tech] if tech < bug_mult_by_tech.size() else 1.0
 
 
-## Сколько счёта снимают `n` ошибок мини-игры с порогом `grace`: столько, чтобы шанс бага
-## вышел `mistake_soft` за ошибку до порога и `mistake_hard` за каждую после.
+## Перевод ошибок старых мини-игр в потерю счёта с прежним порогом `grace`.
 func mistake_loss(n: int, grace: int) -> float:
 	if n <= 0:
 		return 0.0

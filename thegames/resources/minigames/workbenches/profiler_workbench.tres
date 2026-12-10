@@ -63,6 +63,10 @@ _limits = [0.0, 2.0, 0.0, 1.0]
 _data = [Vector2(0, 0.66), 0.0, 0.0, 0, 0]
 point_count = 1
 
+[sub_resource type="Curve" id="Curve_route_weight"]
+_data = [Vector2(0, 0.3), 0.0, 0.0, 0, 0]
+point_count = 1
+
 [resource]
 script = ExtResource("1_as8un")
 id = &"profiler_workbench"
@@ -73,6 +77,7 @@ time_seconds = 52.0
 scene = ExtResource("1_m2iuy")
 inputs = Array[StringName]([&"move_up", &"move_down", &"move_left", &"move_right"])
 params = Dictionary[StringName, Curve]({
+&"route_weight": SubResource("Curve_route_weight"),
 &"belt_seconds": SubResource("Curve_belt_seconds"),
 &"double": SubResource("Curve_hmct7"),
 &"heavy_step_cost": SubResource("Curve_heavy_cost"),

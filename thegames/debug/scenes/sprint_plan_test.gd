@@ -183,4 +183,40 @@ func _run_checks() -> void:
 	for games: Dictionary in [manual_games, arcade_games]:
 		_expect(games.size() == expected.size() and games.has_all(expected), "состав десятки: %s" % [games.keys()])
 	_expect(positions.size() == 3, "все три позиции ручного прогона")
+	_check_release_risk(SprintPlanner.release_plan(pool, rng))
 	AutoTest.note("sprint plan checks done")
+
+
+func _check_release_risk(plan: SprintPlan) -> void:
+	var catalog := BugCatalog.load_default()
+	var runner := SprintRunner.new()
+	runner.tuning = tuning
+	for technology: Game.Tech in Game.Tech.values():
+		var previous := 1.0
+		runner.bug_mult = tuning.bug_mult(technology)
+		for percent in 101:
+			var chance := tuning.bug_chance(percent / 100.0, runner.bug_mult)
+			_expect(chance > 0.0 and chance < previous, "риск при счёте %d, технология %d" % [percent, technology])
+			previous = chance
+		for genre_id: Game.Genre in Game.Genre.values():
+			var record := GameRecord.create(genre_id, technology, 1)
+			for i in plan.size():
+				var source := plan.bug_source(i, genre_id, technology)
+				var bug := catalog.apply_fail(source, record)
+				_expect(bug != null, "нет бага для слота %d" % i)
+				if i == plan.manual_slot:
+					_expect(bug != null and bug.kind == BugDef.Kind.TECH and bug.tech == technology, "баг технологии релиза")
+				elif plan.is_arcade(i):
+					_expect(bug != null and bug.kind == BugDef.Kind.GENRE and bug.genre == genre_id, "баг жанра релиза")
+				else:
+					_expect(bug != null and bug.kind == BugDef.Kind.ASPECT and bug.aspect == plan.defs[i].aspect, "баг аспекта")
+			_expect(record.bug_ids.size() == 7, "семь различных источников")
+	# Реальная частота на независимых сидах. Даже крайние счета дают оба исхода.
+	for score in [0.0, 0.25, 0.5, 0.75, 1.0]:
+		var failed := 0
+		for i in 4096:
+			if not runner.roll_clean(score, i):
+				failed += 1
+		var expected := tuning.bug_chance(score, runner.bug_mult)
+		_expect(failed > 0 and failed < 4096 and absf(failed / 4096.0 - expected) < 0.035, "частота багов %.3f" % expected)
+	runner.free()

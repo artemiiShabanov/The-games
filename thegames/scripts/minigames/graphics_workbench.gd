@@ -12,7 +12,6 @@ const TITLE_HEIGHT := 52.0
 const TAB_HEIGHT := 42.0
 const STATUS_HEIGHT := 48.0
 const SWATCH_SIZE := 62.0
-const SPOT_GRACE := 1
 const PALETTE_WIDTH := 154.0
 const SWATCH_PITCH := 74.0
 const SPRITE_MASKS := [
@@ -30,6 +29,7 @@ var cursor := Vector2i.ZERO
 var wrong_color := 0
 var searching := true
 var found_difference := false
+var _starting_area := 0
 var merged_at := 0.0
 var hint_at := 0.0
 var pixel_at := -1.0
@@ -55,6 +55,7 @@ func _new_picture() -> void:
 	shown = grid.duplicate()
 	change_at.resize(grid.size())
 	budget = _greedy_length() + slack
+	_starting_area = _region(grid).size()
 	_build_sprite_mask()
 	hint_at = time_limit * def.param(&"hint_share", t, 0.55)
 
@@ -183,10 +184,18 @@ func _point_at(pos: Vector2) -> bool:
 
 
 func _score() -> float:
+	mistakes = errors
 	if not found_difference:
 		return 0.0
-	var coverage := float(_region(grid).size()) / grid.size()
-	return 0.3 + 0.7 * coverage - mistake_loss(errors, SPOT_GRACE)
+	var coverage := float(_region(grid).size() - _starting_area) / maxi(1, grid.size() - _starting_area)
+	var search_weight := def.param(&"search_weight", t, 0.25)
+	var precision := float(budget) / maxi(1, budget + errors)
+	return lerpf(search_weight, 1.0, coverage) * precision
+
+
+func summary() -> String:
+	return "spot=%d; area=%d/%d; moves=%d/%d; errors=%d" % [int(found_difference),
+			_region(grid).size(), grid.size(), used, budget, errors]  # i18n: skip
 
 
 func _bot_step(delta: float) -> bool:

@@ -8,6 +8,10 @@ _limits = [0, 14, 0.0, 1.0]
 _data = [Vector2(0, 4), 0.0, 0.0, 1, 1, Vector2(1, 5), 0.0, 0.0, 1, 1]
 point_count = 2
 
+[sub_resource type="Curve" id="Curve_calibration_weight"]
+_data = [Vector2(0, 0.4), 0.0, 0.0, 0, 0]
+point_count = 1
+
 [resource]
 script = ExtResource("1")
 id = &"arm_workbench"
@@ -18,4 +22,7 @@ mouse_hint = "нажимай кнопки пульта"
 time_seconds = 60.0
 scene = ExtResource("2")
 inputs = Array[StringName]([&"move_left", &"move_up", &"move_down", &"move_right", &"action_a"])
-params = Dictionary[StringName, Curve]({&"length": SubResource("length")})
+params = Dictionary[StringName, Curve]({
+&"calibration_weight": SubResource("Curve_calibration_weight"),
+&"length": SubResource("length")
+})

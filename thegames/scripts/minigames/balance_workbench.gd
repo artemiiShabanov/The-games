@@ -9,6 +9,7 @@ const STATUS_HEIGHT := 50.0
 const CARD_GAP := 24.0
 const CHAIN_SLOTS := 7
 const SCORE_UNIT := 10
+const BOT_THINK_SECONDS := 0.42
 const FLIGHT_SECONDS := 0.39
 const COMBO_SECONDS := 0.43
 const TURN_AXIS := Vector3(0.39, 0.69, 0.61)
@@ -211,7 +212,7 @@ func _play(slot: int) -> void:
 	_total += delta
 	var rank := _rank()
 	_unlocked_tier = maxi(_unlocked_tier, mini(3, rank + 1))
-	if rank == _thresholds.size():
+	if rank == _thresholds.size() or _chain.size() >= _rules.chain_limit:
 		_end_chain()
 	elif _hand.is_empty():
 		_redraw()
@@ -361,22 +362,28 @@ func _bot_step(_delta: float) -> bool:
 	if AutoTest.bot_mode != AutoTest.BotMode.WIN or elapsed < _next_bot_at or _finishing \
 			or _deal_until >= 0.0:
 		return false
-	_next_bot_at = elapsed + 0.42
+	_next_bot_at = elapsed + BOT_THINK_SECONDS
 	var best_slot := -1
 	var best_right := true
 	var best := 0.0
-	var available := _hand.size()
+	# При конечной длине цепочки ценность руки — очки на место. Плохой остаток
+	# можно сменить: бот, как и игрок, платит за новую раздачу временем.
+	var slots_left := _rules.chain_limit - _chain.size()
+	var available := mini(_hand.size(), slots_left)
 	for slot in _hand.size():
 		var card := _hand[slot]
 		for right: bool in [true, false]:
 			var gains := _placement(card, right, _previous())
-			var forecast := _best_followup(card.data, right, gains.x, 1 << slot, available - 1)
-			var value := gains.x + gains.y + forecast * 0.88
-			if value > best:
-				best_slot = slot
-				best_right = right
-				best = value
-	if best_slot < 0:
+			for depth in range(1, available + 1):
+				var forecast := _best_followup(card.data, right, gains.x, 1 << slot, depth - 1)
+				var value := float(gains.x + gains.y + forecast) / depth
+				if value > best:
+					best_slot = slot
+					best_right = right
+					best = value
+	var required_average := float(_thresholds[-1] - _total) / slots_left
+	var time_to_deal := _rules.redraw_seconds + BOT_THINK_SECONDS * slots_left
+	if best_slot < 0 or (best < required_average and time_left > time_to_deal):
 		_redraw()
 	else:
 		_hand[best_slot].right = best_right
@@ -458,10 +465,14 @@ func _score() -> float:
 	if rank == _thresholds.size():
 		mistakes = 0
 		return 1.0
-	if rank == 0:
-		return 0.0
-	var tuning := _tuning()
-	return lerpf(tuning.bug_score, tuning.clean_score, float(rank) / _thresholds.size())
+	var lower := 0 if rank == 0 else _thresholds[rank - 1]
+	var fraction := inverse_lerp(float(lower), float(_thresholds[rank]), maxf(_total, 0))
+	return (rank + fraction) / _thresholds.size()
+
+
+func summary() -> String:
+	return "points=%s; target=%s; cards=%d/%d; deals=%d" % [_number(_total),
+			_number(_thresholds[-1]), _chain.size(), _rules.chain_limit, _deals]  # i18n: skip
 
 
 func _on_finish(_success: bool) -> void:
@@ -561,7 +572,7 @@ func _draw_chain() -> void:
 	var y := work.position.y + work.size.y * 0.32
 	var area := Rect2(work.position.x + 22, y - 10, work.size.x - 44, work.size.y * 0.278)
 	_panel(area, Style.BG)
-	_text(area.position + Vector2(16, 29), "%s  %02d" % [tr("ЦЕПОЧКА"), _chain.size()], 18, Style.INK_2)
+	_text(area.position + Vector2(16, 29), "%s  %02d / %02d" % [tr("ЦЕПОЧКА"), _chain.size(), _rules.chain_limit], 18, Style.INK_2)
 	var height := area.size.y - 51.0
 	var width := height * CardStage.RATIO
 	var span := width * CHAIN_SLOTS + CARD_GAP * (CHAIN_SLOTS - 1)
