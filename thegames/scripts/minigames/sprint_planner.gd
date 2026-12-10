@@ -12,10 +12,7 @@ static func release_plan(pool: Array[MinigameDef], rng: RandomNumberGenerator, a
 	var result := SprintPlan.new()
 	result.defs = MinigamePool.load_workbenches()
 	_shuffle(result.defs, rng)
-	var tests: Array[MinigameDef] = []
-	for d in pool:
-		if d.kind != MinigameDef.Kind.ASPECT and d.scene != null and d.id not in [&"lights_out", &"mash"]:
-			tests.append(d)
+	var tests := release_arcades(pool)
 	_shuffle(tests, rng)
 	result.manual_slot = rng.randi_range(0, 2)
 	if result.manual_slot == 0 and tests[0].id == avoid_first:
@@ -25,6 +22,14 @@ static func release_plan(pool: Array[MinigameDef], rng: RandomNumberGenerator, a
 	result.defs.insert(result.manual_slot, tests[0])
 	result.defs.append(tests[1])
 	return result
+
+
+static func release_arcades(pool: Array[MinigameDef]) -> Array[MinigameDef]:
+	var tests: Array[MinigameDef] = []
+	for d in pool:
+		if d.kind != MinigameDef.Kind.ASPECT and d.scene != null and d.id not in [&"lights_out", &"mash"]:
+			tests.append(d)
+	return tests
 
 
 static func plan(n: int, genre: Game.Genre, tech: Game.Tech, pool: Array[MinigameDef],

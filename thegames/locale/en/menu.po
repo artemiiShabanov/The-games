@@ -254,3 +254,42 @@ msgstr "Terminal accent"
 
 msgid "Цвет по умолчанию"
 msgstr "Default color"
+
+msgid "Рекорды"
+msgstr "High Scores"
+
+msgid "За раунд до %d очков. Наберите %d, чтобы продолжить серию."
+msgstr "Earn up to %d points per round. Score %d to keep your streak going."
+
+msgid "Рекорд: %s"
+msgstr "Best: %s"
+
+msgid "Начать серию"
+msgstr "Start streak"
+
+msgid "К списку игр"
+msgstr "Back to games"
+
+msgid "%s · Раунд %d · Очки: %d"
+msgstr "%s · Round %d · Score: %d"
+
+msgid "Раунд пройден"
+msgstr "Round cleared"
+
+msgid "Серия завершена"
+msgstr "Streak over"
+
+msgid "Раунд %d: %d / %d"
+msgstr "Round %d: %d / %d"
+
+msgid "Очки серии: %d"
+msgstr "Streak score: %d"
+
+msgid "Новый рекорд: %d"
+msgstr "New best: %d"
+
+msgid "Следующий раунд"
+msgstr "Next round"
+
+msgid "Начать заново"
+msgstr "Try again"

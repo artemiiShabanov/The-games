@@ -3,6 +3,11 @@ extends Resource
 ## Тюнинг спринтов: длительности карточек, множитель первого релиза, веса аспектов по
 ## жанрам и технологиям. Ресурс `res://resources/sprints.tres`.
 
+## За раунд серии начисляются очки пропорционально качеству.
+@export var arcade_round_points := 1000
+@export var arcade_pass_points := 750
+@export var arcade_difficulty_step := 0.15
+
 ## Сколько интро стоит под ботом и с `Debug.skip_cards`; игрока оно ждёт до нажатия
 ## (2026-12-07), но не меньше `intro_min_seconds`, чтобы нажатие из прошлой мини-игры его
 ## не проскочило.

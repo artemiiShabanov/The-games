@@ -16,6 +16,7 @@ const VERSION := 1
 static var path := PATH
 
 @export var version := VERSION
+@export var arcade_bests: Dictionary[StringName, int] = {}
 @export var gallery: Array[GalleryEntry] = []
 ## Лучшая оценка по концовке (`Endings.KEYS`) и сколько раз она была.
 @export var best_endings: Dictionary[StringName, int] = {}

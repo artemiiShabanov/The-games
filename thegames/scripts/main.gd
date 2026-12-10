@@ -115,7 +115,7 @@ uniform float open = 1.0;
 uniform float leaving = 0.0;
 uniform vec4 shade : source_color = vec4(0.0, 0.0, 0.0, 0.8);
 uniform vec2 canvas = vec2(1920.0, 1080.0);
-uniform vec3 glow = vec3(0.42, 1.0, 0.56);
+uniform vec4 glow : source_color;
 
 const int BITS[10] = { 31599, 11415, 29671, 29647, 23497, 31183, 31215, 29257, 31727, 31695 };
 
@@ -169,10 +169,10 @@ void fragment() {
 	int d = clamp(int(hash(cell + floor(TIME * 8.0 + hash(cell) * 8.0)) * 10.0), 0, 9);
 	float glyph = digit(d, f);
 	vec3 col = mix(scr, shade.rgb, cover * shade.a);
-	// Голова колонки почти белая, хвост зелёный; за закрытой тенью редкие цифры едва тлеют.
-	col += glow * glyph * (bright + cover * 0.06 * step(0.6, hash(cell)));
+	// Голова колонки почти белая, хвост цвета терминала; за закрытой тенью редкие цифры едва тлеют.
+	col += glow.rgb * glyph * (bright + cover * 0.06 * step(0.6, hash(cell)));
 	col += vec3(glyph * smoothstep(0.7, 1.0, bright) * 0.6);
-	col += glow * torn * 0.08;
+	col += glow.rgb * torn * 0.08;
 	col += vec3((hash(px + tick) - 0.5) * 0.12 * act);
 	COLOR = vec4(col, 1.0);
 }
@@ -183,6 +183,7 @@ var _dim: ColorRect
 var _focus: ColorRect
 var _focus_material: ShaderMaterial
 var _matrix_material: ShaderMaterial
+var _matrix_accent: Color
 var _focus_tween: Tween
 var _dark_dev := true
 var _focus_on := false
@@ -286,7 +287,7 @@ func _ready() -> void:
 	_matrix_material = ShaderMaterial.new()
 	_matrix_material.shader = matrix_shader
 	_matrix_material.set_shader_parameter("open", 1.0)
-	_matrix_material.set_shader_parameter("shade", Color(Style.TERMINAL_BASE[0], 0.9))
+	_sync_matrix_colors()
 	_focus.visible = false
 	add_child(_focus)
 	Debug.add_toggle(SECTION, "Тёмная разработка релиза", func() -> bool: return _dark_dev,  # i18n: skip
@@ -1119,6 +1120,8 @@ func _restart() -> void:
 # --- Ввод, бот, дебаг -------------------------------------------------------------------------
 
 func _process(delta: float) -> void:
+	if _matrix_material != null and _matrix_accent != Style.terminal_accent:
+		_sync_matrix_colors()
 	_update_dim()
 	if not AutoTest.bot_active():
 		return
@@ -1350,6 +1353,12 @@ func _skip_stage() -> void:
 
 
 # --- Экраны и карточки ------------------------------------------------------------------------
+
+func _sync_matrix_colors() -> void:
+	_matrix_accent = Style.terminal_accent
+	_matrix_material.set_shader_parameter("glow", _matrix_accent)
+	_matrix_material.set_shader_parameter("shade", Color(Style.terminal_base()[0], 0.9))
+
 
 ## Тёмный режим и тень фокуса по этапу: включаются с началом разработки, гаснут после
 ## багфикса или отказа от него. Зовёт сеттер `stage`: токены меняются до сборки нового экрана.

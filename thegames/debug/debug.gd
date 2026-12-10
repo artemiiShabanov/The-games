@@ -356,6 +356,7 @@ func _register_builtin() -> void:
 			func(v: float) -> void: minigame_seed = int(v), 1, 999, 1, true)
 	add_toggle(SECTION_MINIGAMES, "Зациклить", func() -> bool: return minigame_loop,
 			func(v: bool) -> void: minigame_loop = v)
+	add_action(SECTION_MINIGAMES, "Рекорды", func() -> void: run_test_scene("record_arcade_test"))
 	add_action(SECTION_MINIGAMES, "Оценка мини-игр (все по очереди)", func() -> void:
 		run_test_scene("minigame_rating_test"))
 	add_action(SECTION_MINIGAMES, "Статистика: выгрузить CSV", func() -> void:

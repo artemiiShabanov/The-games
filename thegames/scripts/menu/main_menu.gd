@@ -46,6 +46,7 @@ var _confirm_yes: Control
 ## Пилюли «Удалить» занятых слотов; у пустого слота `null`.
 var _delete_pills: Array[Control] = []
 var _slot_row: HBoxContainer
+var _records: RecordArcade
 var _gallery: GalleryScreen
 var _bed: MusicBed
 ## Нижние пилюли меню: прячутся вместе с карточкой, иначе лежат под пилюлями галереи.
@@ -116,7 +117,7 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	if _bed != null:
-		_bed.active = _gallery == null
+		_bed.active = _gallery == null and _records == null
 
 
 func _open_game(slot: int, save: RunSave) -> void:
@@ -135,7 +136,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_splash_skip = true
 			MouseUi.consume(viewport)
 		return
-	if _leaving or _gallery != null or _options != null or _settings != null:
+	if _leaving or _records != null or _gallery != null or _options != null or _settings != null:
 		return
 	if _about != null:
 		var k := event as InputEventKey
@@ -254,8 +255,10 @@ func activate() -> void:
 	elif focus == RunSave.SLOTS:
 		_open_gallery()
 	elif focus == RunSave.SLOTS + 1:
-		_open_settings()
+		_open_records()
 	elif focus == RunSave.SLOTS + 2:
+		_open_settings()
+	elif focus == RunSave.SLOTS + 3:
 		_open_options()
 	elif focus == _ai_index():
 		_open_about()
@@ -325,6 +328,19 @@ func _rebuild_slot(i: int) -> void:
 	_slots[i] = fresh
 	_slot_lifts[i] = Jelly.button(fresh, float(Style.R_CARD))
 	MouseUi.pass_through(fresh)
+
+
+func _open_records() -> void:
+	ShellSounds.play(&"done")
+	card.hide()
+	_hints.hide()
+	_records = RecordArcade.new()
+	_records.closed.connect(func() -> void:
+		_records.queue_free()
+		_records = null
+		_hints.show()
+		card.raise_card())
+	add_child(_records)
 
 
 func _open_gallery() -> void:
@@ -445,7 +461,7 @@ func _build() -> void:
 	buttons.add_theme_constant_override("separation", Style.GAP_CARDS)
 	buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(buttons)
-	for text in ["Галерея", "Сеттинги", "Настройки", "Выход"]:
+	for text in ["Галерея", "Рекорды", "Сеттинги", "Настройки", "Выход"]:
 		var b := PanelContainer.new()
 		b.custom_minimum_size = Vector2(300, Style.BUTTON_HEIGHT)
 		b.mouse_filter = Control.MOUSE_FILTER_IGNORE

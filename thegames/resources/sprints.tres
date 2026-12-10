@@ -55,6 +55,9 @@ graphics = 2
 
 [resource]
 script = ExtResource("2_me6wq")
+arcade_round_points = 1000
+arcade_pass_points = 750
+arcade_difficulty_step = 0.15
 intro_seconds = 1.5
 intro_min_seconds = 0.6
 result_seconds = 0.4
