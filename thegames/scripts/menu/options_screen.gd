@@ -7,7 +7,7 @@ extends Control
 ## таблицу CSV в «Загрузки» и показывает файл), внизу «Готово». ↑ ↓ строка,
 ## ← → меняют значение (громкость шагом 10 %), ␣ переключает или закрывает на «Готово».
 ## Мышь: наведение берёт строку, клик по полосе громкости ставит значение по месту, клик по
-## переключателю меняет его, колесо и тачпад над строкой крутят значение. Esc или Ctrl
+## переключателю меняет его, колесо и тачпад прокручивают список. Esc или Ctrl
 ## закрывают. Всё применяется сразу (`Options.apply`) и пишется при закрытии. Работает и на
 ## паузе дерева.
 
@@ -15,14 +15,13 @@ signal closed
 ## Язык сменился: экран под настройками перестраивает подписи с подстановкой.
 signal language_changed
 
-const WIDTH := 880.0
-const ROW_HEIGHT := 46.0
-const BAR := Vector2(320, 12)
+const WIDTH := 1144.0
+const ROW_HEIGHT := 60.0
+const ROW_GAP := 16
+const ROW_FONT := 42
+const VALUE_FONT := 31
+const BAR := Vector2(416, 16)
 const STEP := 0.1
-## Зазор между строками (плейтест 2026-11-11: строки слипались; 2026-11-18 строка языка,
-## строки ниже и зазоры меньше, чтобы карточка не легла на подсказки; 2026-11-20 строка
-## статистики, ещё плотнее).
-const ROW_GAP := 8
 
 enum Row { LANGUAGE, MASTER, MUSIC, SFX, FULLSCREEN, MOTION, PALETTE, TERMINAL, GLYPHS, MOUSE_LOOK, STICK_LOOK, STATS, DONE }
 
@@ -32,9 +31,9 @@ const TITLES: Array[String] = ["Язык / Language", "Громкость", "М�
 ## Строки с полосой: громкости и чувствительность обзора.
 const BARS: Array[int] = [Row.MASTER, Row.MUSIC, Row.SFX, Row.MOUSE_LOOK, Row.STICK_LOOK]
 ## Образцы палитры в строке «Палитра»: квадрат и зазор; между смысловыми и акцентами зазор шире.
-const CHIP := 20.0
-const CHIP_GAP := 6
-const CHIP_GROUP_GAP := 14.0
+const CHIP := 26.0
+const CHIP_GAP := 12
+const CHIP_GROUP_GAP := 28.0
 const TERMINAL_COLOR_COLUMNS := 10
 ## От красного до розового, затем нейтральные. Под пастельными и насыщенными два приглушённых ряда.
 const TERMINAL_HUES := [4.0, 39.0, 55.0, 95.0, 145.0, 180.0, 211.0, 258.0, 315.0]
@@ -45,6 +44,7 @@ const TERMINAL_TONES := [
 ]
 
 var index := 0
+var _scroll := ScrollContainer.new()
 var _rows: Array[PanelContainer] = []
 var _values: Array[Label] = []
 var _bars: Array[Control] = []
@@ -67,26 +67,38 @@ func _ready() -> void:
 	dim.color = Color(Style.BG, 0.92)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", Style.card(true))
-	panel.custom_minimum_size = Vector2(WIDTH, 0)
-	center.add_child(panel)
+	add_child(panel)
+	panel.anchor_left = 0.5
+	panel.anchor_right = 0.5
+	panel.anchor_top = 0.0
+	panel.anchor_bottom = 1.0
+	panel.offset_left = -WIDTH / 2.0
+	panel.offset_right = WIDTH / 2.0
+	panel.offset_top = Style.HINTS_BOTTOM
+	panel.offset_bottom = -(Style.PILL_HEIGHT + Style.HINTS_BOTTOM * 2)
 	Jelly.panel(panel)
 	Jelly.cover(self)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", ROW_GAP)
 	panel.add_child(column)
-	var title := _label("Настройки", Style.FONT_H1, Style.INK)
+	var title := _label("Настройки", 73, Style.INK)
 	title.add_theme_font_override("font", Jelly.fun_font(800))
 	column.add_child(title)
-	column.add_child(_spacer(8))
-	for i in TITLES.size():
-		column.add_child(_make_row(i))
+	column.add_child(_spacer(ROW_GAP))
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	column.add_child(_scroll)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", ROW_GAP)
+	_scroll.add_child(list)
+	for i in Row.DONE:
+		list.add_child(_make_row(i))
 		if i == Row.SFX or i == Row.TERMINAL or i == Row.STICK_LOOK:
-			column.add_child(_spacer(8))
+			list.add_child(_spacer(ROW_GAP))
+	column.add_child(_make_row(Row.DONE))
 	var hints := HBoxContainer.new()
 	hints.alignment = BoxContainer.ALIGNMENT_CENTER
 	hints.add_theme_constant_override("separation", 16)
@@ -98,6 +110,7 @@ func _ready() -> void:
 	hints.add_child(HintPill.make("Esc готово"))
 	add_child(hints)
 	MouseUi.pass_through(self)
+	_scroll.get_v_scroll_bar().mouse_filter = Control.MOUSE_FILTER_STOP
 	_refresh()
 	ShellSounds.play(&"intro")
 
@@ -237,14 +250,15 @@ func _input(event: InputEvent) -> void:
 			ShellSounds.play(&"tick")
 			_refresh()
 		return
-	var w := MouseUi.wheel(event)
-	if w != 0:
-		var at := _row_at(event)
-		if at >= 0 and at != Row.DONE and at != Row.STATS and at != Row.TERMINAL:
-			index = at
-			change(at, -w)
+	var distance := MouseUi.scroll_px(event, ROW_HEIGHT + ROW_GAP)
+	if distance != 0.0:
+		if MouseUi.hit(_scroll, event):
+			_scroll.get_v_scroll_bar().value += distance
 		MouseUi.consume(viewport)
 		return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if not event.pressed or MouseUi.hit(_scroll.get_v_scroll_bar(), event):
+			return
 	if MouseUi.is_click(event):
 		var at := _row_at(event)
 		if at == Row.DONE:
@@ -290,12 +304,18 @@ func _move(dir: int) -> void:
 	var next := clampi(index + dir, 0, Row.DONE)
 	if next != index:
 		index = next
+		if index != Row.DONE:
+			_scroll.ensure_control_visible(_rows[index])
 		ShellSounds.play(&"tick")
 		_refresh()
 
 
 func _row_at(event: InputEvent) -> int:
-	for i in _rows.size():
+	if MouseUi.hit(_rows[Row.DONE], event):
+		return Row.DONE
+	if not MouseUi.hit(_scroll, event) or MouseUi.hit(_scroll.get_v_scroll_bar(), event):
+		return -1
+	for i in Row.DONE:
 		if MouseUi.hit(_rows[i], event):
 			return i
 	return -1
@@ -416,17 +436,19 @@ func _make_row(i: int) -> PanelContainer:
 	var row := PanelContainer.new()
 	row.custom_minimum_size = Vector2(0, ROW_HEIGHT)
 	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 24)
+	h.add_theme_constant_override("separation", 48)
 	row.add_child(h)
-	var name_label := _label(TITLES[i], Style.FONT_H2, Style.INK)
+	var name_label := _label(TITLES[i], ROW_FONT, Style.INK)
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	if i == Row.DONE:
 		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	h.add_child(name_label)
-	var bar := Control.new()
-	var fill := ColorRect.new()
+	var bar: Control
+	var fill: ColorRect
 	if BARS.has(i):
+		bar = Control.new()
+		fill = ColorRect.new()
 		bar.custom_minimum_size = BAR
 		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		var track := Panel.new()
@@ -457,8 +479,8 @@ func _make_row(i: int) -> PanelContainer:
 		_terminal_chip.custom_minimum_size = Vector2.ONE * CHIP
 		_terminal_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		h.add_child(_terminal_chip)
-	var value := _label("", Style.FONT_BODY, Style.INK_2)
-	value.custom_minimum_size = Vector2(180 if i != Row.DONE else 0, 0)
+	var value := _label("", VALUE_FONT, Style.INK_2)
+	value.custom_minimum_size = Vector2(234 if i != Row.DONE else 0, 0)
 	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	value.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	h.add_child(value)
@@ -474,8 +496,8 @@ func _refresh() -> void:
 	for i in _rows.size():
 		var on := i == index
 		var sb := Style.flat(Style.INK if on else Style.SURFACE_2, Style.R_CTL, Color.TRANSPARENT, 0)
-		sb.content_margin_left = 24
-		sb.content_margin_right = 24
+		sb.content_margin_left = 31
+		sb.content_margin_right = 31
 		_rows[i].add_theme_stylebox_override("panel", sb)
 		_lifts[i].focused = on
 		var h := _rows[i].get_child(0) as HBoxContainer

@@ -25,6 +25,28 @@ func _ready() -> void:
 
 
 func _check() -> void:
+	screen.offset_bottom = minf(0.0, 680.0 - size.y)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var scroll := screen._scroll
+	var stats := screen._rows[OptionsScreen.Row.STATS]
+	var done := screen._rows[OptionsScreen.Row.DONE]
+	var footer := done.global_position
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	wheel.pressed = true
+	wheel.position = scroll.get_global_rect().get_center()
+	screen._input(wheel)
+	await get_tree().process_frame
+	_expect(scroll.scroll_vertical > 0, "колесо прокручивает список")
+	screen._move(OptionsScreen.Row.STATS)
+	await get_tree().process_frame
+	_expect(scroll.get_global_rect().encloses(stats.get_global_rect()), "нижний пункт виден при навигации")
+	_expect(footer == done.global_position and screen.get_global_rect().encloses(done.get_global_rect()), "кнопка закрытия на месте")
+	screen._move(-OptionsScreen.Row.STATS)
+	await get_tree().process_frame
+	_expect(scroll.scroll_vertical == 0, "возврат к первой строке")
+	screen.offset_bottom = 0
 	_expect(AudioServer.get_bus_index(Options.MUSIC_BUS) > 0 and AudioServer.get_bus_index(Options.SFX_BUS) > 0, "шины")
 	var music := Options.music
 	screen.change(OptionsScreen.Row.MUSIC, -1)

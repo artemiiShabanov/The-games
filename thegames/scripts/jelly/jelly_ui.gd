@@ -22,10 +22,15 @@ uniform sampler2D screen_tex : hint_screen_texture, filter_linear;
 uniform vec2 canvas_size = vec2(1920.0, 1080.0);
 uniform int count = 0;
 uniform vec4 bodies[120];
+uniform vec4 clips[24]; // границы видимой области каждого тела в координатах холста
 
 float rr_sdf(vec2 u, vec2 h, float r) {
 	vec2 q = abs(u) - h + vec2(r);
 	return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+}
+
+bool inside_clip(vec2 point, vec4 clip_rect) {
+	return all(greaterThanEqual(point, clip_rect.xy)) && all(lessThan(point, clip_rect.zw));
 }
 
 // Обратное отображение тела: из точки кадра в точку, откуда брать цвет.
@@ -78,7 +83,14 @@ void fragment() {
 		// проступает фон из-за края) или искажённое место внутри элемента (при растяжении
 		// элемент выходит за край). Иначе кадр как есть. Плавного поля за краем нет: при сжатии
 		// оно выворачивало полосу за краем зеркалом.
+		vec4 clip_rect = clips[i];
+		if (!inside_clip(p, clip_rect) || !inside_clip(base, clip_rect)) {
+			continue;
+		}
 		vec2 mapped = warp(base, A, B, C, D);
+		if (!inside_clip(mapped, clip_rect)) {
+			continue;
+		}
 		// Окно поверх элемента (W, центр и полуразмер): точки кадра под окном элемент не
 		// трогает и из-под окна цвет не берёт, иначе его вмятина кривила само окно.
 		if (W.z > 0.0) {
@@ -122,7 +134,9 @@ class Body:
 	var lift: WeakRef
 	var extra := 0.0
 	var depth := 0
-	var clip: WeakRef
+	var clip_rect := Rect2()
+	var scroll_item := false
+	var render_offset_applied := false
 	var ready := false
 	var center := Vector2.ZERO
 	var half := Vector2.ZERO
@@ -269,7 +283,7 @@ func _top_at(pos: Vector2) -> Body:
 		# Элемент под открытым окном курсора не чувствует: только само окно и то, что в нём.
 		if cover != null and c != cover and not cover.is_ancestor_of(c):
 			continue
-		if Rect2(b.center - b.half, b.half * 2.0).has_point(pos) and (best == null or b.depth >= best.depth):
+		if b.clip_rect.has_point(pos) and Rect2(b.center - b.half, b.half * 2.0).has_point(pos) and (best == null or b.depth >= best.depth):
 			best = b
 	return best
 
@@ -284,18 +298,33 @@ func _process(delta: float) -> void:
 	bodies = alive
 	_covers = _covers.filter(func(w: WeakRef) -> bool: return w.get_ref() != null)
 	if not Jelly.on():
+		for b in bodies:
+			_clear_render_offset(b)
 		_rect.visible = false
 		return
 	var tu := Jelly.tuning()
 	var mouse := get_viewport().get_mouse_position()
 	var active: Array[Body] = []
+	var clip_cache: Dictionary[CanvasItem, Rect2] = {}
+	var viewport_rect := get_viewport().get_visible_rect()
 	for b in bodies:
 		var c := b.control()
 		if not c.is_visible_in_tree():
+			_clear_render_offset(b)
 			b.ready = false
 			continue
+		b.clip_rect = _visible_area(c.get_parent() as CanvasItem, viewport_rect, clip_cache)
 		_track(b, c, delta, tu, mouse)
-		if b.energy() > 0.15 and _inside_clip(b):
+		# Строка списка рисуется один раз прямо в своём контейнере. При смещении
+		# края Godot открывает настоящий фон и сам отсекает карточку и её детей.
+		if b.scroll_item:
+			if b.energy() > 0.15:
+				_apply_render_offset(b, c, tu)
+			else:
+				_clear_render_offset(b)
+			continue
+		if b.energy() > 0.15 and b.clip_rect.has_area() and b.clip_rect.intersects(
+				Rect2(b.center - b.half, b.half * 2.0 + Vector2.DOWN * b.extra).grow(b.margin)):
 			b.veto = _veto_of(c)
 			# Целиком под окном: искажать нечего.
 			if not b.veto.encloses(Rect2(b.center - b.half, b.half * 2.0).grow(VETO_GROW)):
@@ -324,8 +353,7 @@ func _track(b: Body, c: Control, delta: float, tu: JellyTuning, mouse: Vector2) 
 		b.vel = Vector2.ZERO
 		b.scale_rate = 0.0
 		b.depth = _depth(c)
-		var clip := _clip_of(c)
-		b.clip = weakref(clip) if clip != null else null
+		b.scroll_item = _in_scroll(c)
 		return
 	var vel := (center - b.center) / delta
 	var rate := (scale - b.scale) / delta / scale
@@ -368,12 +396,43 @@ func _track(b: Body, c: Control, delta: float, tu: JellyTuning, mouse: Vector2) 
 	b.lens = maxf(b.lens, 0.0)
 
 
+static func _in_scroll(c: Control) -> bool:
+	var parent := c.get_parent() as CanvasItem
+	while parent != null:
+		if parent is ScrollContainer:
+			return true
+		parent = parent.get_parent() as CanvasItem
+	return false
+
+
+## Меняем только отрисовку, чтобы контейнер и пружина измеряли исходную раскладку.
+func _apply_render_offset(b: Body, c: Control, tu: JellyTuning) -> void:
+	var half := b.half.max(Vector2.ONE)
+	var pulse := Vector2(b.r + b.q, b.r - b.q).clamp(-Vector2.ONE * POKE_PX / half, Vector2.ONE * POKE_PX / half)
+	var stretch := Vector2.ONE + b.lag.abs() / half * tu.ui_stretch
+	var scales := (Vector2.ONE + pulse) * stretch / Vector2(sqrt(stretch.y), sqrt(stretch.x))
+	var xf := c.get_global_transform_with_canvas()
+	var offset := xf.affine_inverse().basis_xform(b.lag * tu.ui_bend)
+	c.offset_transform_scale = scales
+	c.offset_transform_position = offset
+	c.offset_transform_enabled = true
+	b.render_offset_applied = true
+
+
+func _clear_render_offset(b: Body) -> void:
+	if b.render_offset_applied:
+		b.control().offset_transform_enabled = false
+		b.render_offset_applied = false
+
+
 func _upload(active: Array[Body], tu: JellyTuning) -> void:
 	_rect.visible = not active.is_empty()
 	if active.is_empty():
 		return
 	var data := PackedVector4Array()
 	data.resize(MAX_BODIES * 5)
+	var clips := PackedVector4Array()
+	clips.resize(MAX_BODIES)
 	for i in active.size():
 		var b := active[i]
 		# Вздрог масштабом не дальше `POKE_PX` у края: на широкой строке те же проценты сдвигали
@@ -401,9 +460,11 @@ func _upload(active: Array[Body], tu: JellyTuning) -> void:
 		data[i * 5 + 2] = Vector4(bend.x, bend.y, minf(b.radius + b.expand, minf(b.half.x, b.half.y)), -b.lens)
 		# z: глубина вдвое плюс признак рамки фокуса (шейдер группирует соседей по глубине).
 		data[i * 5 + 3] = Vector4(b.lens_at.x, b.lens_at.y, b.depth * 2.0 + (1.0 if b.ring else 0.0), b.margin)
+		clips[i] = Vector4(b.clip_rect.position.x, b.clip_rect.position.y, b.clip_rect.end.x, b.clip_rect.end.y)
 		var vc := b.veto.get_center()
 		var vh := b.veto.size / 2.0
 		data[i * 5 + 4] = Vector4(vc.x, vc.y, vh.x, vh.y) if b.veto.has_area() else Vector4(0.0, 0.0, -1.0, -1.0)
+	_material.set_shader_parameter("clips", clips)
 	_material.set_shader_parameter("bodies", data)
 	_material.set_shader_parameter("count", active.size())
 	_material.set_shader_parameter("canvas_size", get_viewport().get_visible_rect().size)
@@ -462,9 +523,17 @@ static func _chain(n: Node) -> Array[Node]:
 	return out
 
 
-func _inside_clip(b: Body) -> bool:
-	var clip := b.clip.get_ref() as Control if b.clip != null else null
-	return clip == null or clip.get_global_rect().has_point(b.center)
+## Карточки одного списка разделяют область отсечения; пересчитываем её при каждом кадре прокрутки.
+static func _visible_area(parent: CanvasItem, viewport_rect: Rect2, cache: Dictionary[CanvasItem, Rect2]) -> Rect2:
+	if parent == null:
+		return viewport_rect
+	if cache.has(parent):
+		return cache[parent]
+	var rect := _visible_area(parent.get_parent() as CanvasItem, viewport_rect, cache)
+	if parent is Control and parent.clip_contents:
+		rect = rect.intersection(parent.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, parent.size))
+	cache[parent] = rect
+	return rect
 
 
 static func _depth(c: Node) -> int:
@@ -474,12 +543,3 @@ static func _depth(c: Node) -> int:
 		d += 1
 		n = n.get_parent()
 	return d
-
-
-static func _clip_of(c: Control) -> Control:
-	var n := c.get_parent()
-	while n != null:
-		if n is Control and (n as Control).clip_contents:
-			return n as Control
-		n = n.get_parent()
-	return null
